@@ -2,13 +2,13 @@
 import { state, save, currentBW, putPhoto, getPhoto, delPhoto } from './store.js';
 import { getEx, MUSCLES, sessionsFor, bestE1rm } from './data.js';
 import { muscleStrength, strengthColor, balancePairs, weeklySets, volumeColor, recommendFor, TIPS, STRENGTH_MUSCLES, LEVEL } from './strength.js';
-import { bodySVG } from './body.js';
+import { bodySVG, legsSVG, MINI_BOX } from './body.js';
 import { $, $$, html, raw, sheet, toast, fmt, fmtDate, lineChart, uid, todayKey, keyToDate, fileToDataURL, confirmSheet } from './util.js';
 import { thumb } from './exlib.js';
 import { askBodyweight, go } from './app.js';
 
 let mode = 'strength';
-const COLORS = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)', strong: 'var(--strong)' };
+const COLORS = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)', strong: '#ffffff', hl: 'var(--ok)' };
 export const BODY_GROUPS = [
   ['Brust', ['chest']], ['Schultern', ['shoulders']], ['Rücken', ['lats', 'midback', 'traps', 'lowerback']],
   ['Arme', ['biceps', 'triceps', 'forearms']], ['Bauch', ['abs']], ['Beine', ['quads', 'hamstrings', 'glutes', 'calves', 'adductors']],
@@ -56,14 +56,21 @@ export function render(el) {
       <button data-m="strength" class="${mode === 'strength' ? 'on' : ''}">Kraft-Balance</button>
       <button data-m="volume" class="${mode === 'volume' ? 'on' : ''}">Trainingsvolumen</button>
     </div>
-    <div class="card mt body-card" style="padding:10px 6px 12px">
+    <div class="card mt body-card">
       ${raw(bodySVG(colors))}
-      <div class="legend">${mode === 'strength'
-        ? raw('<span><i style="background:var(--bad)"></i>hängt hinterher</span><span><i style="background:var(--warn)"></i>etwas schwächer</span><span><i style="background:var(--ok)"></i>ausgeglichen</span><span><i style="background:var(--strong)"></i>stark</span><span><i style="background:var(--none)"></i>keine Daten</span>')
-        : raw('<span><i style="background:var(--bad)"></i>&lt;5 Sätze/Wo</span><span><i style="background:var(--warn)"></i>5–9</span><span><i style="background:var(--ok)"></i>10–20</span><span><i style="background:var(--strong)"></i>&gt;20</span>')}</div>
+      <div class="legs-wrap">${raw(legsSVG(colors))}
+        <div class="legs-list"><div class="tiny" style="letter-spacing:.3em;color:var(--tx3)">BEINE</div>${['quads', 'hamstrings', 'glutes', 'calves'].map((m) => {
+          const c = colors[m];
+          const v = mode === 'strength' ? (ms.muscles[m] ? Math.round(ms.muscles[m].rel * 100) + ' %' : '–') : fmt(vs[m] || 0, 0) + ' Sätze';
+          return html`<div class="r" data-m="${m}"><i style="background:${raw(c ? COLORS[c] : 'var(--none)')}"></i><span>${MUSCLES[m]}</span><b>${v}</b></div>`;
+        })}</div>
+      </div>
+      <div class="legend mt">${mode === 'strength'
+        ? raw('<span><i style="background:var(--bad)"></i>hängt hinterher</span><span><i style="background:var(--warn)"></i>etwas schwächer</span><span><i style="background:var(--ok)"></i>ausgeglichen</span><span><i style="background:#fff"></i>stark</span>')
+        : raw('<span><i style="background:var(--bad)"></i>&lt;5 Sätze/Wo</span><span><i style="background:var(--warn)"></i>5–9</span><span><i style="background:var(--ok)"></i>10–20</span><span><i style="background:#fff"></i>&gt;20</span>')}</div>
     </div>
     <div class="groups">${groupInfo.map((g, i) => html`<button class="group-tile ${g.col ? 'g-' + g.col : ''}" data-g="${i}">
-      ${raw(bodySVG(g.mini, { mini: true, side: g.keys.includes('lats') ? 'back' : 'front', crop: g.name === 'Beine' ? 'legs' : 'upper' }))}<span>${g.name}</span>
+      ${raw(g.name === 'Beine' ? legsSVG(g.mini).replace('class="legs-map"', 'class="legs-map legs-ico"') : bodySVG(g.mini, { box: MINI_BOX[g.name] }))}<span>${g.name}</span>
       <b>${g.val == null ? '–' : mode === 'strength' ? Math.round(g.val * 100) + '%' : fmt(g.val, 0)}</b></button>`)}</div>
     <p class="dim tiny center">${mode === 'strength' ? '100 % = dein Durchschnitt über alle Muskeln. Tippe auf einen Muskel für Details.' : 'Arbeitssätze pro Woche (Ø letzte 4 Wochen), Nebenmuskeln zählen halb.'}</p>
 
@@ -92,7 +99,7 @@ export function render(el) {
 
   $$('#mode button').forEach((b) => b.onclick = () => { mode = b.dataset.m; render(el); });
   const bwb = $('#bw-now'); if (bwb) bwb.onclick = () => askBodyweight(() => render(el));
-  el.querySelector('.body-map').addEventListener('click', (ev) => { const p = ev.target.closest('[data-m]'); if (p) muscleSheet([p.dataset.m], MUSCLES[p.dataset.m], ms, vs); });
+  el.querySelector('.body-card').addEventListener('click', (ev) => { const p = ev.target.closest('[data-m]'); if (p) muscleSheet([p.dataset.m], MUSCLES[p.dataset.m], ms, vs); });
   $$('.group-tile').forEach((t) => t.onclick = () => { const g = groupInfo[+t.dataset.g]; muscleSheet(g.keys, g.name, ms, vs); });
   $$('.insight[data-m]').forEach((t) => t.onclick = () => muscleSheet([t.dataset.m], MUSCLES[t.dataset.m], ms, vs));
   const sel = $('#ex-sel');

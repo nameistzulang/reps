@@ -1,11 +1,11 @@
 // Service Worker: App offline verfügbar machen
-const VERSION = 'reps-v1';
+const VERSION = 'reps-v2';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/data.js', 'js/strength.js', 'js/body.js',
   'js/train.js', 'js/exlib.js', 'js/progress.js', 'js/food.js',
   'data/exercises.json', 'vendor/zxing.min.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'img/body.jpg',
 ];
 
 self.addEventListener('install', (e) => {

@@ -371,7 +371,7 @@ export function historyDetail(el, id) {
     <div class="mt">${w.items.map((it) => {
       const e = getEx(it.exId);
       const best = Math.max(0, ...it.sets.filter((s) => !s.warm).map((s) => e1rm(s.w || 0, s.r || 0)));
-      return html`<div class="card tap" data-ex="${it.exId}"><div class="row gap">${raw(thumb(e))}<div class="grow"><div style="font-weight:600">${e.n}${prs.has(e.n) ? ' 🏆' : ''}</div>
+      return html`<div class="card tap ${prs.has(e.n) ? 'pr-glow' : ''}" data-ex="${it.exId}"><div class="row gap">${raw(thumb(e))}<div class="grow"><div style="font-weight:600">${e.n}${prs.has(e.n) ? ' 🏆' : ''}</div>
         <div class="muted small">${it.sets.map((s) => `${s.warm ? 'W ' : ''}${s.r}×${fmt(s.w, 2)}`).join('  ·  ')}</div>
         ${best ? html`<div class="dim tiny">1RM ~${fmt(best, 1)} kg</div>` : ''}</div></div></div>`;
     })}</div>

@@ -1,90 +1,83 @@
-// Anatomische Körperkarte (vorne + hinten) als SVG.
+// Körperkarte: illustrierter Körper (vorne/hinten) mit farbigen Muskel-Overlays.
 // colors: { muscle: 'bad'|'warn'|'ok'|'strong'|'hl'|null }
-const mx = (d) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, y) => `${+(200 - +x).toFixed(1)} ${y}`);
+const W = 954, H = 800;
+const CF = 486, CB = 1460; // Spiegelachsen *2 (vorne x≈243, hinten x≈730)
 
-// Silhouette (linke Hälfte, wird gespiegelt) + Kopf/Hals
-const SIL = [
-  'M78 62 Q100 57 122 62 L140 67 Q151 72 151 86 L147 106 Q141 132 129 150 Q125 166 127 182 L129 197 Q100 208 71 197 L73 182 Q75 166 71 150 Q59 132 53 106 L49 86 Q49 72 60 67 Z',
-  'M51 76 Q40 90 40 110 Q38 128 42 143 L57 143 Q61 124 61 104 Q61 90 59 80 Z',
-  'M42 140 Q34 160 34 178 L36 197 L47 197 Q51 177 57 159 Q59 149 57 140 Z',
-  'M72 192 Q65 220 67 250 Q69 268 73 281 Q69 302 71 332 Q73 354 77 372 L91 372 Q93 342 93 322 Q95 302 93 283 Q99 262 99 240 Q100 218 100 204 Z',
-];
-const SIL_C = '<ellipse cx="100" cy="28" rx="15.5" ry="19.5"/><path d="M90 42 L110 42 L112 64 L88 64 Z"/>';
-const SIL_SYM = '<ellipse cx="40" cy="206" rx="7" ry="11"/><ellipse cx="84" cy="380" rx="10.5" ry="6"/>';
+const P = (pts) => 'M' + pts.map((p) => p.join(' ')).join(' L') + ' Z';
+const mir = (pts, c) => pts.map(([x, y]) => [c - x, y]);
 
-// [muskel, pfad, spiegeln]
+// [muskel, punkte, spiegelachse|null]
 const FRONT = [
-  ['neck', 'M91 45 L109 45 L111 61 L89 61 Z', false],
-  ['traps', 'M89 56 Q76 62 63 66 L79 69 Q87 65 92 62 Z', true],
-  ['shoulders', 'M62 66 Q48 68 46 84 Q45 98 50 105 Q54 96 60 90 Q66 82 75 74 Q70 68 62 66 Z', true],
-  ['chest', 'M98 72 Q86 68 75 74 Q64 84 62 97 Q66 109 80 111 Q92 111 98 105 Z', true],
-  ['biceps', 'M50 101 Q44 111 44 125 Q46 137 52 141 Q58 133 58 119 Q58 105 55 99 Z', true],
-  ['forearms', 'M44 143 Q38 157 38 175 Q40 189 44 195 Q50 181 54 163 Q56 151 54 143 Z', true],
-  ['abs', 'M87 113 Q77 117 75 133 Q75 157 81 173 Q86 179 88 177 Z', true],
-  ['abs', 'M89 113 L99 113 L99 127 L88 127 L88 114 Z', true],
-  ['abs', 'M88 129 L99 129 L99 142 L88 142 Z', true],
-  ['abs', 'M88 144 L99 144 L99 157 L88 157 Z', true],
-  ['abs', 'M88 159 L99 159 L99 172 Q94 183 88 177 Z', true],
-  ['quads', 'M74 197 Q66 223 68 249 Q72 267 82 271 Q92 269 96 251 Q98 227 96 207 Q86 205 74 197 Z', true],
-  ['adductors', 'M97 206 Q92 221 94 237 L99 233 L100 207 Z', true],
-  ['calves', 'M74 283 Q68 305 72 331 Q76 349 80 353 Q84 331 84 307 Q82 291 78 281 Z', true],
+  ['traps', [[205, 236], [168, 256], [122, 272], [162, 283], [214, 262]], CF],
+  ['shoulders', [[122, 272], [80, 282], [50, 310], [40, 350], [44, 396], [62, 390], [86, 360], [110, 330], [134, 300], [150, 284]], CF],
+  ['chest', [[243, 290], [202, 280], [152, 287], [120, 305], [106, 340], [110, 378], [132, 402], [176, 410], [216, 400], [243, 388]], CF],
+  ['biceps', [[62, 392], [45, 410], [40, 452], [46, 500], [60, 530], [88, 522], [104, 484], [108, 434], [100, 404], [86, 384]], CF],
+  ['forearms', [[42, 540], [29, 580], [24, 640], [30, 700], [46, 730], [66, 720], [86, 662], [96, 602], [90, 548], [66, 532]], CF],
+  ['abs', [[207, 406], [279, 406], [289, 470], [287, 560], [275, 600], [243, 626], [211, 600], [199, 560], [197, 470]], null],
+  ['abs', [[196, 420], [166, 416], [151, 452], [153, 520], [166, 590], [198, 612], [204, 560], [197, 480]], CF],
 ];
 const BACK = [
-  ['midback', 'M74 74 Q65 84 65 97 Q74 107 88 105 L92 89 Q86 78 74 74 Z', true],
-  ['traps', 'M100 45 L108 51 Q120 59 135 66 Q118 72 110 82 L100 114 L90 82 Q82 72 65 66 Q80 59 92 51 Z', false],
-  ['shoulders', 'M62 66 Q48 68 46 84 Q45 98 50 105 Q54 96 60 90 Q66 82 75 74 Q70 68 62 66 Z', true],
-  ['lats', 'M66 101 Q62 119 68 139 Q76 157 92 165 L98 151 Q96 131 92 111 Q80 109 66 101 Z', true],
-  ['lowerback', 'M93 140 Q90 160 92 183 L99 185 L99 136 Z', true],
-  ['triceps', 'M50 97 Q42 109 42 125 Q44 139 50 143 Q58 135 58 119 Q58 105 56 97 Z', true],
-  ['forearms', 'M44 143 Q38 157 38 175 Q40 189 44 195 Q50 181 54 163 Q56 151 54 143 Z', true],
-  ['glutes', 'M99 187 Q84 183 74 193 Q70 211 80 223 Q92 229 99 221 Z', true],
-  ['hamstrings', 'M74 227 Q70 249 74 267 L84 273 L92 271 Q98 251 97 229 Q88 233 74 227 Z', true],
-  ['calves', 'M74 285 Q66 301 70 323 Q76 343 82 345 Q86 343 88 323 Q90 301 86 285 Q80 279 74 285 Z', true],
+  ['midback', [[640, 310], [604, 350], [598, 392], [622, 422], [668, 426], [696, 382], [702, 342], [682, 312]], CB],
+  ['traps', [[730, 192], [770, 222], [850, 280], [800, 302], [766, 352], [746, 440], [730, 470], [714, 440], [694, 352], [660, 302], [610, 280], [690, 222]], null],
+  ['shoulders', [[610, 280], [566, 290], [536, 320], [528, 370], [540, 412], [570, 386], [600, 352], [640, 312]], CB],
+  ['lats', [[600, 396], [590, 442], [604, 500], [640, 560], [690, 600], [716, 590], [712, 520], [700, 462], [670, 426], [622, 422]], CB],
+  ['lowerback', [[700, 502], [760, 502], [775, 562], [770, 622], [730, 642], [690, 622], [685, 562]], null],
+  ['triceps', [[536, 402], [522, 442], [520, 500], [530, 542], [556, 546], [576, 500], [580, 442], [570, 398]], CB],
+  ['forearms', [[520, 552], [508, 602], [505, 662], [515, 720], [535, 732], [556, 700], [570, 640], [572, 582], [558, 550]], CB],
 ];
-// Dekorlinien (nicht klickbar)
-const LINES_F = 'M100 72 L100 106 M66 90 Q80 86 96 92 M84 210 Q80 240 84 266 M76 112 Q82 140 80 168';
-const LINES_B = 'M100 114 L100 186 M70 112 Q80 132 90 150 M84 232 L86 268';
 
-function silhouette() {
-  return SIL.map((d) => `<path d="${d}"/><path d="${mx(d)}"/>`).join('') + SIL_C + SIL_SYM +
-    SIL_SYM.replace(/cx="(\d+)"/g, (_, x) => `cx="${200 - x}"`);
-}
-
-function figure(list, colors, lines, id, mini) {
-  let mus = '';
-  for (const [m, d, sym] of list) {
+function overlay(list, colors) {
+  let tint = '', glow = '';
+  for (const [m, pts, axis] of list) {
+    const shapes = [pts]; if (axis) shapes.push(mir(pts, axis));
     const c = colors[m];
-    const cls = `mus ${c ? 'm-' + c : 'm-none'}`;
-    mus += `<path d="${d}" data-m="${m}" class="${cls}"/>`;
-    if (sym) mus += `<path d="${mx(d)}" data-m="${m}" class="${cls}"/>`;
+    for (const s of shapes) {
+      const d = P(s);
+      tint += `<path d="${d}" data-m="${m}" class="ov ${c ? 'm-' + c : 'm-none'}"/>`;
+      if (c && c !== 'hl') glow += `<path d="${d}" class="gl g-${c}"/>`;
+      if (c === 'strong') tint += `<path d="${d}" class="ov-lift"/>`;
+    }
   }
-  const lmx = lines + ' ' + mx(lines).replace(/M100 /g, 'M100 ');
-  return `<defs><clipPath id="clip-${id}">${silhouette()}</clipPath></defs>
-    <g class="skin">${silhouette()}</g>
-    <g>${mus}</g>
-    ${mini ? '' : `<g class="lines"><path d="${lmx}"/></g>`}
-    <rect x="0" y="0" width="200" height="400" fill="url(#shade)" clip-path="url(#clip-${id})" pointer-events="none"/>`;
+  return { tint, glow };
 }
-
-const DEFS = `<defs>
-  <radialGradient id="shade" cx="38%" cy="28%" r="80%">
-    <stop offset="0" stop-color="#fff" stop-opacity=".10"/>
-    <stop offset=".55" stop-color="#000" stop-opacity="0"/>
-    <stop offset="1" stop-color="#000" stop-opacity=".45"/>
-  </radialGradient></defs>`;
 
 let n = 0;
+// opts.box: 'x y w h' – Ausschnitt für die Gruppen-Kacheln
 export function bodySVG(colors = {}, opts = {}) {
-  const k = ++n;
-  if (opts.mini) {
-    const back = opts.side === 'back';
-    const box = opts.crop === 'legs' ? '52 176 96 214' : '34 40 132 150';
-    return `<svg class="body-mini" viewBox="${box}">${DEFS}${figure(back ? BACK : FRONT, colors, '', 'm' + k, true)}</svg>`;
-  }
-  return `<svg class="body-map" viewBox="0 0 400 404" aria-label="Muskelkarte">${DEFS}
-    <g>${figure(FRONT, colors, LINES_F, 'f' + k)}</g>
-    <g transform="translate(200 0)">${figure(BACK, colors, LINES_B, 'b' + k)}</g>
-    <text x="100" y="402" text-anchor="middle" class="ax lbl">VORNE</text>
-    <text x="300" y="402" text-anchor="middle" class="ax lbl">HINTEN</text>
+  const id = 'bm' + (++n);
+  const f = overlay(FRONT, colors), b = overlay(BACK, colors);
+  const box = opts.box || `0 0 ${W} ${H}`;
+  return `<svg class="${opts.box ? 'body-mini' : 'body-map'}" viewBox="${box}" preserveAspectRatio="xMidYMid slice">
+    <defs><filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+    <image href="img/body.jpg" x="0" y="0" width="${W}" height="${H}"/>
+    <g class="glows" filter="url(#${id})">${f.glow}${b.glow}</g>
+    <g class="tints">${f.tint}${b.tint}</g>
+    ${opts.box ? '' : `<text x="243" y="790" text-anchor="middle" class="lbl">FRONT</text><text x="730" y="790" text-anchor="middle" class="lbl">BACK</text>`}
   </svg>`;
+}
+
+// Kachel-Ausschnitte (x y w h im Bild)
+export const MINI_BOX = {
+  Brust: '95 250 296 190', Schultern: '20 230 446 220', Rücken: '560 200 340 450',
+  Arme: '0 360 486 380', Bauch: '140 390 206 250',
+};
+
+// Beine: stilisierte Beine (vorne + hinten), da sie im Bild von der Hose verdeckt sind
+const LEGS_F = [
+  ['quads', 'M30 6 Q18 40 21 82 Q26 104 40 108 Q54 106 58 82 Q60 44 56 12 Q44 10 30 6 Z'],
+  ['adductors', 'M58 14 Q52 40 55 66 L62 60 L63 16 Z'],
+  ['calves', 'M26 124 Q18 152 23 186 Q28 208 35 212 Q41 186 41 154 Q39 134 33 122 Z'],
+];
+const LEGS_B = [
+  ['glutes', 'M63 0 Q40 -4 28 12 Q24 34 38 44 Q54 50 63 40 Z'],
+  ['hamstrings', 'M28 48 Q22 76 27 102 L40 110 L52 106 Q60 80 59 52 Q46 56 28 48 Z'],
+  ['calves', 'M26 124 Q16 146 21 174 Q28 198 37 200 Q43 196 45 172 Q47 146 41 124 Q34 118 26 124 Z'],
+];
+const mx = (d, c) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, y) => `${c - x} ${y}`);
+export function legsSVG(colors = {}) {
+  const part = (list, dx) => list.map(([m, d]) => {
+    const cl = `leg ${colors[m] ? 'm-' + colors[m] : 'm-none'}`;
+    return `<path d="${d}" transform="translate(${dx} 0)" data-m="${m}" class="${cl}"/><path d="${mx(d, 126)}" transform="translate(${dx} 0)" data-m="${m}" class="${cl}"/>`;
+  }).join('');
+  return `<svg class="legs-map" viewBox="-4 -6 300 222">${part(LEGS_F, 0)}${part(LEGS_B, 166)}</svg>`;
 }

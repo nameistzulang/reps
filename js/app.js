@@ -40,12 +40,46 @@ function render() {
       fn(view, ...m.slice(1).map(decodeURIComponent));
       updateActiveBar(path);
       window.scrollTo(0, scroll);
+      if (path !== '/workout' && !scroll) enhance(view);
       return;
     }
   }
   go('/train');
 }
 export const rerender = render;
+
+// Animationen: Karten gleiten beim Scrollen rein, Zahlen zählen hoch
+let io;
+function enhance(root) {
+  root.classList.remove('view-enter'); void root.offsetWidth; root.classList.add('view-enter');
+  if (!('IntersectionObserver' in window)) return;
+  io && io.disconnect();
+  io = new IntersectionObserver((ents) => {
+    let k = 0;
+    for (const e of ents) {
+      if (!e.isIntersecting) continue;
+      const t = e.target;
+      t.style.transitionDelay = Math.min(k++ * 45, 300) + 'ms';
+      t.classList.add('in');
+      io.unobserve(t);
+      if (t.dataset.count) countUp(t);
+    }
+  }, { rootMargin: '0px 0px -30px 0px' });
+  $$('.card, .stat, .list-item, .meal, .insight, .group-tile, .pair', root).forEach((n) => { n.classList.add('reveal'); io.observe(n); });
+  $$('.stat b', root).forEach((b) => {
+    const v = b.textContent.trim();
+    if (/^\d{1,6}$/.test(v) && +v > 0) { b.dataset.count = v; b.textContent = '0'; io.observe(b); }
+  });
+}
+function countUp(el) {
+  const target = +el.dataset.count, t0 = performance.now(), dur = 700;
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(target * e).toLocaleString('de-DE');
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
 // Leiste "Training läuft" auf allen anderen Seiten
 let barTimer;
@@ -154,6 +188,8 @@ async function start() {
   document.addEventListener('touchstart', unlockAudio, { once: true, passive: true });
   document.addEventListener('click', unlockAudio, { once: true });
   render();
+  const sp = $('#splash');
+  if (sp) setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 600); }, 1100);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then((reg) => {
       reg.addEventListener('updatefound', () => {
