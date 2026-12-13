@@ -11,6 +11,7 @@
   try { p = localStorage.getItem('reps-theme') || 'dark'; } catch (e) {}
   var light = p === 'light' || (p === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
   d.dataset.theme = light ? 'light' : 'dark';
+  try { if (localStorage.getItem('reps-lsd')) d.classList.add('lsd'); } catch (e) {}
   if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('standalone');
   document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f1f1f3' : '#000000');
 })();

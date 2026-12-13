@@ -39,7 +39,9 @@ export function ticker(el) {
 
 export function celebrate(big = false) {
   if (!window.confetti || calm()) return;
-  const colors = document.documentElement.dataset.theme === 'light'
+  const colors = document.documentElement.classList.contains('lsd')
+    ? ['#ff006e', '#fb5607', '#ffbe0b', '#06d6a0', '#3a86ff', '#8338ec']
+    : document.documentElement.dataset.theme === 'light'
     ? ['#0d0d0f', '#2e2e33', '#5c5d63', '#8e8e95', '#c4c4ca']
     : ['#ffffff', '#e8e8eb', '#b9b9bf', '#8a8a90', '#5c5c62'];
   const base = { colors, ticks: 260, gravity: 0.9, scalar: 0.95, disableForReducedMotion: true, zIndex: 300 };

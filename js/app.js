@@ -8,7 +8,7 @@ import * as food from './food.js';
 import { calorieCalc } from './food.js';
 import { needsOnboarding, startOnboarding } from './onboarding.js';
 import { slideTo, blurIn, ticker } from './fx.js';
-import { initTheme, setTheme, THEMES } from './theme.js';
+import { initTheme, setTheme, THEMES, initLsd, toggleLsd } from './theme.js';
 
 const view = $('#view');
 const CHEV = '<svg class="chev" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5"/></svg>';
@@ -115,7 +115,7 @@ function more(el) {
 
     <h2>Darstellung</h2>
     <div class="seg theme-seg" id="theme-seg">${THEMES.map(([v, l, ico]) => html`<button data-v="${v}" class="${(s.theme || 'dark') === v ? 'on' : ''}">${raw(ico)}${l}</button>`)}</div>
-    <p class="dim small" style="margin:8px 4px 0">Auto folgt der Einstellung deines iPhones.</p>
+    <p class="dim small" style="margin:8px 4px 0" id="theme-hint">${s.lsd ? 'LSD-Modus läuft. 5× schnell auf Auto tippen zum Beenden.' : 'Auto folgt der Einstellung deines iPhones.'}</p>
 
     <h2>Training</h2>
     <div class="card">
@@ -145,7 +145,20 @@ function more(el) {
   $('#pf-h').onchange = (e) => { state.profile.height = num(e.target.value); save(); };
   $('#pf-a').onchange = (e) => { state.profile.age = num(e.target.value); save(); };
   $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
+  let autoTaps = [];
   $$('#theme-seg button').forEach((b) => b.onclick = (ev) => {
+    // Easter Egg: 5× schnell auf „Auto“ = LSD-Modus an/aus
+    if (b.dataset.v === 'auto') {
+      const now = Date.now();
+      autoTaps = autoTaps.filter((x) => now - x < 2500); autoTaps.push(now);
+      if (autoTaps.length >= 5) {
+        autoTaps = [];
+        s.lsd = toggleLsd(ev); save();
+        toast(s.lsd ? 'LSD-Modus an 🌈' : 'Willkommen zurück in der Realität');
+        $('#theme-hint').textContent = s.lsd ? 'LSD-Modus läuft. 5× schnell auf Auto tippen zum Beenden.' : 'Auto folgt der Einstellung deines iPhones.';
+        return;
+      }
+    } else autoTaps = [];
     if (s.theme === b.dataset.v) return;
     s.theme = b.dataset.v; save();
     setTheme(s.theme, ev, () => $$('#theme-seg button').forEach((x) => x.classList.toggle('on', x === b)));
@@ -155,11 +168,11 @@ function more(el) {
   $('#bk-imp').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     if (!(await confirmSheet('Backup importieren?', 'Die Daten auf diesem iPhone werden durch das Backup ersetzt.', 'Importieren'))) return;
-    try { await importBackup(f); await loadExercises(); initTheme(state.settings.theme); toast('Backup importiert'); render(); } catch (err) { toast(err.message, 3500); }
+    try { await importBackup(f); await loadExercises(); initTheme(state.settings.theme); initLsd(state.settings.lsd); toast('Backup importiert'); render(); } catch (err) { toast(err.message, 3500); }
   };
   $('#reset').onclick = async () => {
     if (!(await confirmSheet('Alle Daten löschen?', 'Trainings, Pläne, Ernährung und Gewicht werden gelöscht. Exportier vorher ein Backup.', 'Alles löschen', true))) return;
-    await resetAll(); initTheme(state.settings.theme); toast('Daten gelöscht'); go('/train');
+    await resetAll(); initTheme(state.settings.theme); initLsd(state.settings.lsd); toast('Daten gelöscht'); go('/train');
   };
 }
 
@@ -181,6 +194,7 @@ export function askBodyweight(after) {
 async function start() {
   await load();
   initTheme(state.settings.theme);
+  initLsd(state.settings.lsd);
   await loadExercises();
   window.addEventListener('hashchange', render);
   document.addEventListener('touchstart', unlockAudio, { once: true, passive: true });

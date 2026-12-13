@@ -549,3 +549,63 @@ body.onb-open { overflow: hidden; }
 ::view-transition-new(root) { z-index: 2; }
 .theme-seg button { display: flex; align-items: center; justify-content: center; gap: 7px; }
 .theme-seg svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- LSD-Modus (Easter Egg: 5× schnell auf „Auto“) ----------
+   Farben laufen langsam durch, nichts blitzt: kein Stroboskop, und bei „Bewegung reduzieren“ steht alles still. */
+html.lsd {
+  color-scheme: dark;
+  --bg: #14002e; --onyx: rgba(22, 0, 50, .52); --graphite: rgba(255, 255, 255, .14); --iron: rgba(255, 255, 255, .26);
+  --hair: rgba(255, 255, 255, .2); --platinum: #fff; --pewter: rgba(255, 255, 255, .84); --ash: rgba(255, 255, 255, .6);
+  --on-pri: #fff; --pri-press: #ff8ad8; --ok: #8ef0ff; --strong: #fff; --none: rgba(255, 255, 255, .12);
+  --glass: rgba(30, 0, 64, .55); --glass-2: rgba(30, 0, 64, .78); --toast: rgba(40, 0, 80, .92);
+  --bar: rgba(20, 0, 46, .62); --sheet: rgba(24, 0, 54, .97); --scrim: rgba(10, 0, 30, .5);
+  --kp-bg: rgba(24, 0, 54, .94); --key: rgba(255, 255, 255, .14); --key-fn: rgba(255, 255, 255, .26); --key-sh: none;
+  --hero-hi: rgba(255, 255, 255, .22); --hero-lo: rgba(22, 0, 50, .5); --hero-edge: inset 0 0 0 1px rgba(255, 255, 255, .25);
+  --tab-off: rgba(255, 255, 255, .78); --glow: rgba(255, 80, 220, .7); --glow-soft: rgba(255, 80, 220, .25);
+  --beam-c: #fff; --beam-t: rgba(255, 255, 255, .2);
+  --rainbow: linear-gradient(90deg, #ff006e, #fb5607, #ffbe0b, #06d6a0, #3a86ff, #8338ec, #ff006e);
+  --metal: var(--rainbow); --metal-fg: #fff; --metal-sh: 0 10px 30px rgba(255, 0, 150, .45);
+  --logo: var(--rainbow); --media: rgba(0, 0, 0, .25); --img-f: saturate(2.6) contrast(1.15);
+  --p: #ff4fd8; --c: #4fd8ff; --f: #ffd84f;
+}
+#lsd-bg { display: none; }
+html.lsd body { background: transparent; }
+html.lsd #lsd-bg { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: linear-gradient(125deg, #ff006e, #fb5607, #ffbe0b, #06d6a0, #3a86ff, #8338ec, #ff006e); background-size: 400% 400%;
+  animation: lsdBg 14s ease-in-out infinite, lsdHue 9s linear infinite; }
+html.lsd #lsd-bg::after { content: ''; position: absolute; inset: 0; background: rgba(12, 0, 34, .4); }
+html.lsd #lsd-bg i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(60px); opacity: .6; mix-blend-mode: screen; }
+html.lsd #lsd-bg i:nth-child(1) { background: #ff00c8; left: -25vmax; top: -25vmax; animation: lsdBlob1 17s ease-in-out infinite; }
+html.lsd #lsd-bg i:nth-child(2) { background: #00e5ff; right: -30vmax; top: 25vh; animation: lsdBlob2 21s ease-in-out infinite; }
+html.lsd #lsd-bg i:nth-child(3) { background: #ffe600; left: 0; bottom: -40vmax; animation: lsdBlob3 19s ease-in-out infinite; }
+@keyframes lsdBg { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes lsdHue { to { filter: hue-rotate(360deg); } }
+@keyframes lsdShift { to { background-position: -150% 0; } }
+@keyframes lsdBlob1 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(35vw, 45vh) scale(1.3); } }
+@keyframes lsdBlob2 { 0%, 100% { transform: translate(0, 0) scale(1.1); } 50% { transform: translate(-40vw, -30vh) scale(.8); } }
+@keyframes lsdBlob3 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(20vw, -50vh) scale(1.25); } }
+html.lsd #view { animation: lsdHue 12s linear infinite; }
+html.lsd :is(h1, .title, .hero .t, .onb-h, .onb-logo, .res-main b, .finish .title) { background: var(--rainbow); background-size: 300% 100%; background-repeat: repeat-x;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: lsdShift 3.5s linear infinite; }
+html.lsd :is(h1, .title) { filter: url(#lsd-wave); }
+html.lsd :is(.btn.primary, .btn.metal, .chip.on, #tabs .pill, .addbtn, .kp-grid .go, #active-bar, .srow.done .ok, .check.on, .week .done i, .seg button.on, .onb-prog div, .wk-prog div, .goal.on, .days button.on) {
+  background: var(--rainbow); background-size: 300% 100%; background-repeat: repeat-x; animation: lsdShift 4s linear infinite; color: #fff; }
+html.lsd :is(.btn.primary, .btn.metal, .chip.on, .kp-grid .go, #active-bar, .seg button.on) { text-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+html.lsd :is(#tabs a.on) { color: #fff; }
+html.lsd :is(.srow.done .ok svg, .addbtn svg) { stroke: #fff; }
+html.lsd .check.on::after { border-color: #fff; }
+html.lsd :is(.card, .group, .stats, .week, .exb, .meal, .insight, .goal, .lift, .calc-row, .macro-row div, .group-tile, .stat-row, .pr) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+html.lsd :is(h2, .page-sub, .wk-clock, .day-nav b) { text-shadow: 0 1px 8px rgba(0, 0, 0, .45); }
+html.lsd-in #view { animation: lsdIn 1.3s cubic-bezier(.2, .8, .2, 1), lsdHue 12s linear 1.3s infinite; }
+@keyframes lsdIn {
+  0% { filter: hue-rotate(0deg) saturate(1); transform: none; }
+  35% { filter: hue-rotate(150deg) saturate(2.5) blur(2px); transform: scale(.96) rotate(-2deg) skewX(3deg); }
+  70% { filter: hue-rotate(290deg) saturate(1.8); transform: scale(1.02) rotate(1deg) skewX(-2deg); }
+  100% { filter: hue-rotate(360deg); transform: none; } }
+html.lsd-out #view { animation: lsdOut .65s ease-in forwards; }
+@keyframes lsdOut { to { filter: grayscale(1) blur(4px); opacity: .35; transform: scale(.97); } }
+.lsd-ripple { position: fixed; z-index: 400; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#ff006e, #ffbe0b, #06d6a0, #3a86ff, #8338ec, #ff006e);
+  -webkit-mask: radial-gradient(circle, transparent 52%, #000 56%); mask: radial-gradient(circle, transparent 52%, #000 56%);
+  animation: lsdRipple .75s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes lsdRipple { from { transform: scale(.4); opacity: 1; } to { transform: scale(6.5); opacity: 0; } }

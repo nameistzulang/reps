@@ -55,3 +55,62 @@ if (mq) {
   if (mq.addEventListener) mq.addEventListener('change', re); else if (mq.addListener) mq.addListener(re);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) re(); });
 }
+
+// ---------- LSD-Modus (Easter Egg: 5× schnell auf „Auto“) ----------
+const LKEY = 'reps-lsd';
+const RAINBOW = ['#ff006e', '#fb5607', '#ffbe0b', '#06d6a0', '#3a86ff', '#8338ec'];
+let lsdOn = false;
+const calmNow = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const lsdActive = () => lsdOn;
+
+export function initLsd(on) {
+  lsdOn = !!on;
+  try { localStorage.setItem(LKEY, lsdOn ? '1' : ''); } catch { /* privat */ }
+  document.documentElement.classList.toggle('lsd', lsdOn);
+  let bg = document.getElementById('lsd-bg');
+  if (lsdOn && !bg) {
+    bg = document.createElement('div'); bg.id = 'lsd-bg'; bg.setAttribute('aria-hidden', 'true');
+    bg.innerHTML = `<i></i><i></i><i></i><svg width="0" height="0" style="position:absolute"><filter id="lsd-wave" x="-5%" y="-20%" width="110%" height="140%">
+      <feTurbulence type="turbulence" baseFrequency="0.012 0.05" numOctaves="2" seed="4"><animate attributeName="baseFrequency" dur="7s" values="0.012 0.05;0.02 0.08;0.012 0.05" repeatCount="indefinite"/></feTurbulence>
+      <feDisplacementMap in="SourceGraphic" scale="7"/></filter></svg>`;
+    document.body.prepend(bg);
+  }
+  if (!lsdOn && bg) bg.remove();
+}
+
+function burst(ev) {
+  if (!window.confetti || calmNow()) return;
+  const x = ev && ev.clientX != null ? ev.clientX / innerWidth : 0.5;
+  const y = ev && ev.clientY != null ? ev.clientY / innerHeight : 0.5;
+  const base = { colors: RAINBOW, zIndex: 300, disableForReducedMotion: true, scalar: 1.15, shapes: ['star', 'circle'], ticks: 280 };
+  window.confetti({ ...base, particleCount: 170, spread: 360, startVelocity: 40, origin: { x, y } });
+  setTimeout(() => window.confetti({ ...base, particleCount: 80, angle: 60, spread: 70, origin: { x: 0, y: 0.75 } }), 250);
+  setTimeout(() => window.confetti({ ...base, particleCount: 80, angle: 120, spread: 70, origin: { x: 1, y: 0.75 } }), 420);
+}
+
+// Schaltet um und gibt den neuen Zustand zurück
+export function toggleLsd(ev) {
+  const root = document.documentElement;
+  const view = document.getElementById('view');
+  if (!lsdOn) {
+    initLsd(true);
+    if (!calmNow()) { root.classList.add('lsd-in'); setTimeout(() => root.classList.remove('lsd-in'), 1400); }
+    burst(ev);
+    return true;
+  }
+  if (calmNow()) { initLsd(false); return false; }
+  root.classList.add('lsd-out');
+  setTimeout(() => {
+    initLsd(false); root.classList.remove('lsd-out');
+    if (view) { view.classList.remove('view-enter'); void view.offsetWidth; view.classList.add('view-enter'); }
+  }, 650);
+  return false;
+}
+
+// Regenbogen-Ringe bei jedem Tipp
+document.addEventListener('pointerdown', (e) => {
+  if (!lsdOn || calmNow()) return;
+  const r = document.createElement('div'); r.className = 'lsd-ripple';
+  r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+  document.body.appendChild(r); setTimeout(() => r.remove(), 800);
+}, { passive: true });
