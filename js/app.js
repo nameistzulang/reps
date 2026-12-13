@@ -5,6 +5,7 @@ import * as train from './train.js';
 import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';
+import { slideTo, blurIn, ticker } from './fx.js';
 
 const view = $('#view');
 const CHEV = '<svg class="chev" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5"/></svg>';
@@ -58,29 +59,18 @@ function setTab(name) {
   tabs.forEach((a, i) => {
     const on = a.dataset.tab === name;
     a.classList.toggle('on', on);
-    if (on && pill) {
-      pill.style.width = a.offsetWidth + 'px';
-      pill.style.transform = `translateX(${a.offsetLeft - 6}px)`;
-    }
+    if (on && pill) slideTo(pill, a.offsetLeft - 6, a.offsetWidth);
   });
 }
 window.addEventListener('resize', () => { const on = $('#tabs a.on'); if (on) setTab(on.dataset.tab); });
 
 // Seitenwechsel: einmal sanft einblenden, markierte Zahlen zählen hoch
 function enter(root) {
-  root.classList.remove('view-enter'); void root.offsetWidth; root.classList.add('view-enter');
-  $$('[data-count]', root).forEach(countUp);
+  if (window.Motion) blurIn(root.children);
+  else { root.classList.remove('view-enter'); void root.offsetWidth; root.classList.add('view-enter'); }
+  $$('[data-count]', root).forEach(ticker);
 }
-export function countUp(el) {
-  const target = +el.dataset.count, dec = +(el.dataset.dec || 0), t0 = performance.now(), dur = 900;
-  if (!target) return;
-  const step = (t) => {
-    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4);
-    el.textContent = (target * e).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
+export const countUp = ticker;
 
 // Leiste "Training läuft"
 let barTimer;

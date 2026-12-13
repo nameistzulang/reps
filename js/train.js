@@ -5,6 +5,7 @@ import { suggestion, prsIn } from './strength.js';
 import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDate, fmtDur, fmtMin, uid, weekStart, beep } from './util.js';
 import { thumb, pickExercises, editCfg } from './exlib.js';
 import { go, CHEV, countUp } from './app.js';
+import { springPop, bump, celebrate } from './fx.js';
 
 const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -45,12 +46,12 @@ export function home(el) {
   el.innerHTML = html`
     <h1>Training</h1>
     <p class="page-sub">${dateStr}</p>
-    ${next ? html`<div class="hero">
+    ${next ? html`<div class="hero beam">
       <div class="k">${state.workouts.length ? 'Als Nächstes dran' : 'Bereit für dein erstes Training'}</div>
       <div class="t">${next.name}</div>
       <div class="s">${next.items.length} Übungen, ${next.items.reduce((a, it) => a + it.sets, 0)} Sätze, etwa ${Math.max(20, Math.round(next.items.reduce((a, it) => a + it.sets, 0) * 2.3 / 5) * 5)} Minuten</div>
       <div class="list">${next.items.slice(0, 4).map((it) => getEx(it.exId).n.split(' – ')[0]).join(', ')}${next.items.length > 4 ? ' und mehr' : ''}</div>
-      <button class="btn primary block" data-start="${next.id}">${raw(I.play)} Training starten</button>
+      <button class="btn primary metal shimmer block" data-start="${next.id}">${raw(I.play)} Training starten</button>
     </div>` : html`<div class="hero"><div class="t">Leg los</div><div class="s">Erstell deinen ersten Plan, dann geht's los.</div><button class="btn primary block" id="new-plan2">Plan erstellen</button></div>`}
 
     <h2>Diese Woche</h2>
@@ -252,7 +253,11 @@ function rerCard(i, flash = -1) {
   tmp.innerHTML = String(exBlock(state.active.items[i], i));
   const nu = tmp.firstElementChild;
   old.replaceWith(nu);
-  if (flash >= 0) { const r = nu.querySelector(`.srow[data-s="${flash}"]`); r && r.classList.add('pop'); }
+  if (flash >= 0) {
+    const r = nu.querySelector(`.srow[data-s="${flash}"]`);
+    if (r) { r.classList.add('pop'); springPop(r.querySelector('.ok')); }
+    if (nu.classList.contains('done')) bump(nu);
+  }
   if (kp && kp.i === i) markActive();
 }
 
@@ -469,7 +474,7 @@ function finishScreen() {
     ${changed ? html`<label class="card row gap" style="text-align:left"><input type="checkbox" id="upd-plan" style="width:22px;height:22px"><span class="small">Geänderte Übungen und Satzzahl in den Plan „${plan.name}“ übernehmen</span></label>` : ''}
     <button class="btn primary block mt" id="save-w">Training speichern</button>
     <button class="btn ghost block" data-close>Weiter trainieren</button></div>`, { full: true });
-  setTimeout(() => $$('[data-count]', s).forEach(countUp), 250);
+  setTimeout(() => { $$('[data-count]', s).forEach(countUp); celebrate(prs.length > 0); }, 300);
   const kl = $('#keep-loose', s); if (kl) kl.onchange = () => { keepLoose = kl.checked; };
   $('#save-w', s).onclick = () => {
     const w = build();
