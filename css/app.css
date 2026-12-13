@@ -405,3 +405,25 @@ body.kp-open .rest { display: none; }
   animation: shimmer 3.6s cubic-bezier(.4, 0, .2, 1) 1.4s infinite; }
 .shimmer > * { position: relative; }
 @keyframes shimmer { 0% { transform: translateX(-130%); } 45%, 100% { transform: translateX(130%); } }
+
+/* ---------- Kalorienrechner ---------- */
+.calc-in { width: 110px; text-align: right; background: transparent !important; padding: 6px 0; font-size: 20px; font-weight: 650; }
+.unit { color: var(--pewter); font-size: 14px; width: 40px; }
+.goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.goal { border: 0; border-radius: 20px; background: var(--onyx); padding: 16px 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; min-height: 96px; transition: background .2s, box-shadow .2s, transform .15s; }
+.goal:active { transform: scale(.97); }
+.goal b { font-family: var(--display); font-stretch: 118%; font-size: 17px; font-weight: 700; }
+.goal span { font-size: 13px; color: var(--pewter); line-height: 1.35; }
+.goal.on { background: var(--iron); box-shadow: inset 0 0 0 1.5px var(--platinum), 0 0 22px rgba(255,255,255,.08); }
+.calc-res { margin-top: 26px; }
+.res-main { text-align: center; padding: 10px 0 18px; }
+.res-main span { display: block; color: var(--pewter); font-size: 15px; }
+.res-main b { display: block; font-size: 64px; font-weight: 750; font-stretch: 125%; line-height: 1.05; letter-spacing: -.02em;
+  background: var(--metal); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.res-main em { font-style: normal; color: var(--pewter); font-size: 14px; }
+.macro-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.macro-row div { background: var(--onyx); border-radius: 18px; padding: 12px; text-align: center; }
+.macro-row b { display: block; font-size: 22px; font-weight: 700; }
+.macro-row span { font-size: 12.5px; color: var(--pewter); }
+.calc-row { width: 100%; border: 0; background: var(--onyx); border-radius: 20px; margin-bottom: 12px; text-align: left; }
+.calc-hero { margin-bottom: 14px; }

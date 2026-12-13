@@ -1,5 +1,6 @@
 // Ernährung: Tagesübersicht, Open-Food-Facts-Suche, Barcode-Scanner, eigene Lebensmittel, Ziele
-import { state, save, currentBW } from './store.js';
+import { state, save, currentBW, setBW } from './store.js';
+import { CHEV } from './app.js';
 import { $, $$, html, raw, esc, toast, sheet, confirmSheet, num, fmt, uid, todayKey, addDays, fmtDayKey, debounce } from './util.js';
 
 const MEALS = [['b', 'Frühstück'], ['l', 'Mittagessen'], ['d', 'Abendessen'], ['s', 'Snacks']];
@@ -44,6 +45,10 @@ export function render(el) {
         </div>
       </div>
     </div>
+    ${state.settings.foodGoals.calc ? html`<button class="li calc-row" id="calc-open"><div class="meta"><div class="name">${(GOALS[state.profile.goal] || GOALS.keep).name}: ${fmt(g.kcal, 0)} kcal am Tag</div><div class="sub">Bedarf neu berechnen</div></div>${raw(CHEV)}</button>`
+      : html`<div class="hero beam calc-hero"><div class="k">Noch kein persönliches Ziel</div><div class="t" style="font-size:26px">Wie viel darfst du essen?</div>
+        <div class="s">Gewicht, Größe und Ziel eingeben, REPS rechnet deinen Kalorienbedarf aus.</div>
+        <button class="btn primary metal shimmer block" id="calc-open">Kalorienbedarf berechnen</button></div>`}
     ${MEALS.map(([k, name]) => {
       const items = log.filter((e) => e.meal === k);
       const t = sumVals(items);
@@ -57,6 +62,7 @@ export function render(el) {
   $('#prev').onclick = () => { day = addDays(day, -1); render(el); };
   $('#next').onclick = () => { day = addDays(day, 1); render(el); };
   $('#goals').onclick = () => goalsSheet(() => render(el));
+  $('#calc-open').onclick = () => calorieCalc(() => render(el));
   $$('[data-add]').forEach((b) => b.onclick = () => addSheet(b.dataset.add, () => render(el)));
   $$('[data-e]').forEach((r) => r.onclick = () => {
     const e = (state.food.log[day] || []).find((x) => x.id === r.dataset.e);
@@ -303,40 +309,115 @@ function amountSheet(food, { meal, edit = false, after }) {
 // ---------- Ziele ----------
 function goalsSheet(after) {
   const g = state.settings.foodGoals;
-  const pr = state.profile;
   const s = sheet(html`<div class="pad"><h3>Tagesziele</h3>
-    <div class="row gap mt"><div class="field grow"><label>kcal</label><input class="inp" id="g-k" inputmode="numeric" value="${g.kcal}"></div>
-      <div class="field grow"><label>Protein g</label><input class="inp" id="g-p" inputmode="numeric" value="${g.p}"></div></div>
-    <div class="row gap"><div class="field grow"><label>Kohlenh. g</label><input class="inp" id="g-c" inputmode="numeric" value="${g.c}"></div>
-      <div class="field grow"><label>Fett g</label><input class="inp" id="g-f" inputmode="numeric" value="${g.f}"></div></div>
-    <button class="btn primary block" id="g-ok">Speichern</button>
-    <h2>Rechner</h2>
-    <div class="row gap"><div class="field grow"><label>Gewicht kg</label><input class="inp" id="r-w" inputmode="decimal" value="${currentBW() ?? ''}"></div>
-      <div class="field grow"><label>Größe cm</label><input class="inp" id="r-h" inputmode="numeric" value="${pr.height ?? ''}"></div>
-      <div class="field grow"><label>Alter</label><input class="inp" id="r-a" inputmode="numeric" value="${pr.age ?? ''}"></div></div>
-    <div class="field"><label>Aktivität</label><select class="inp" id="r-act">
-      <option value="1.375">Bürojob + 2–3× Training</option><option value="1.55" selected>Bürojob + 4–5× Training</option>
-      <option value="1.725">Körperlich aktiv + viel Training</option></select></div>
-    <div class="field"><label>Ziel</label><div class="seg" id="r-goal"><button data-v="-400">Diät</button><button data-v="0">Halten</button><button data-v="300" class="on">Aufbau</button></div></div>
-    <button class="btn ghost block" id="r-calc">Ziele berechnen</button>
-    <p class="dim tiny">Grundumsatz nach Mifflin-St Jeor × Aktivität. Protein 2 g/kg, Fett ~0,9 g/kg, Rest Kohlenhydrate. Nur ein Richtwert.</p></div>`);
-  let goalAdj = 300;
-  $$('#r-goal button', s).forEach((b) => b.onclick = () => { goalAdj = +b.dataset.v; $$('#r-goal button', s).forEach((x) => x.classList.toggle('on', x === b)); });
-  $('#r-calc', s).onclick = () => {
-    const w = num($('#r-w', s).value), h = num($('#r-h', s).value), a = num($('#r-a', s).value);
-    if (!w || !h || !a) { toast('Gewicht, Größe und Alter eintragen'); return; }
-    pr.height = h; pr.age = a;
-    const bmr = 10 * w + 6.25 * h - 5 * a + (state.settings.sex === 'w' ? -161 : 5);
-    const kcal = Math.round((bmr * +$('#r-act', s).value + goalAdj) / 10) * 10;
-    const p = Math.round(w * 2), f = Math.round(w * 0.9);
-    const c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
-    $('#g-k', s).value = kcal; $('#g-p', s).value = p; $('#g-c', s).value = c; $('#g-f', s).value = f;
-    save();
-    toast('Berechnet – mit „Speichern“ übernehmen');
-  };
+    <button class="li calc-cta" id="g-calc" style="width:100%;border:0;margin:10px 0 16px;border-radius:18px;background:var(--graphite);text-align:left">
+      <div class="meta"><div class="name">Kalorienbedarf berechnen</div><div class="sub">Aus Gewicht, Größe, Alltag und Ziel</div></div>${raw(CHEV)}</button>
+    <div class="row gap"><div class="field grow"><label>Kalorien</label><input class="inp" id="g-k" inputmode="numeric" value="${g.kcal}"></div>
+      <div class="field grow"><label>Protein (g)</label><input class="inp" id="g-p" inputmode="numeric" value="${g.p}"></div></div>
+    <div class="row gap"><div class="field grow"><label>Kohlenhydrate (g)</label><input class="inp" id="g-c" inputmode="numeric" value="${g.c}"></div>
+      <div class="field grow"><label>Fett (g)</label><input class="inp" id="g-f" inputmode="numeric" value="${g.f}"></div></div>
+    <button class="btn primary block" id="g-ok">Speichern</button></div>`);
+  $('#g-calc', s).onclick = () => { s.close(); calorieCalc(after); };
   $('#g-ok', s).onclick = () => {
     const v = (id) => num($(id, s).value);
-    state.settings.foodGoals = { kcal: v('#g-k') || g.kcal, p: v('#g-p') || g.p, c: v('#g-c') || g.c, f: v('#g-f') || g.f };
-    save(); s.close(); after();
+    state.settings.foodGoals = { ...g, kcal: v('#g-k') || g.kcal, p: v('#g-p') || g.p, c: v('#g-c') || g.c, f: v('#g-f') || g.f };
+    save(); s.close(); after && after();
   };
+}
+
+// ---------- Kalorienbedarf ----------
+const ACT = [
+  [1.2, 'Wenig Bewegung', 'Bürojob, kaum Sport'],
+  [1.375, 'Leicht aktiv', 'Bürojob und 1 bis 3 Trainings pro Woche'],
+  [1.55, 'Aktiv', '3 bis 5 Trainings pro Woche'],
+  [1.725, 'Sehr aktiv', '6 bis 7 Trainings oder körperlicher Job'],
+];
+const GOALS = {
+  cut: { name: 'Abnehmen', adj: -500, p: 2.2, note: 'Etwa 0,5 kg weniger pro Woche' },
+  def: { name: 'Definieren', adj: -300, p: 2.2, note: 'Langsam Fett runter, Muskeln halten' },
+  keep: { name: 'Halten', adj: 0, p: 2.0, note: 'Gewicht halten, stärker werden' },
+  bulk: { name: 'Aufbauen', adj: 300, p: 2.0, note: 'Sauber Muskeln aufbauen, wenig Fett' },
+};
+
+export function calcNeeds({ w, h, a, sex, act, goal }) {
+  if (!w || !h || !a) return null;
+  const bmr = 10 * w + 6.25 * h - 5 * a + (sex === 'w' ? -161 : 5);  // Mifflin-St Jeor
+  const tdee = bmr * act;
+  const G = GOALS[goal] || GOALS.keep;
+  const floor = Math.max(bmr, sex === 'w' ? 1200 : 1500);
+  let kcal = Math.round((tdee + G.adj) / 10) * 10;
+  const clamped = kcal < floor;
+  if (clamped) kcal = Math.round(floor / 10) * 10;
+  const p = Math.round(w * G.p), f = Math.round(w * 0.9);
+  const c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
+  const weekly = ((kcal - tdee) * 7) / 7700; // kg pro Woche
+  return { bmr: Math.round(bmr), tdee: Math.round(tdee / 10) * 10, kcal, p, c, f, weekly, clamped };
+}
+
+export function calorieCalc(after) {
+  const pr = state.profile;
+  const v = { w: currentBW(), h: pr.height, a: pr.age, sex: state.settings.sex || 'm', act: pr.activity || 1.55, goal: pr.goal || 'def' };
+  const s = sheet(html`
+    <div class="top"><button class="iconbtn" data-close aria-label="Schließen">${raw(I.x)}</button><div class="grow"></div></div>
+    <h1>Kalorienbedarf</h1>
+    <p class="page-sub">Wie viel du brauchst und wie viel du für dein Ziel essen solltest</p>
+    <div class="group">
+      <label class="li"><div class="meta"><div class="name">Gewicht</div></div><input class="inp calc-in d" id="c-w" inputmode="decimal" placeholder="kg" value="${v.w ? String(v.w).replace('.', ',') : ''}"><span class="unit">kg</span></label>
+      <label class="li"><div class="meta"><div class="name">Größe</div></div><input class="inp calc-in d" id="c-h" inputmode="numeric" placeholder="cm" value="${v.h ?? ''}"><span class="unit">cm</span></label>
+      <label class="li"><div class="meta"><div class="name">Alter</div></div><input class="inp calc-in d" id="c-a" inputmode="numeric" placeholder="Jahre" value="${v.a ?? ''}"><span class="unit">Jahre</span></label>
+    </div>
+    <div class="seg" id="c-sex"><button data-v="m" class="${v.sex === 'm' ? 'on' : ''}">Mann</button><button data-v="w" class="${v.sex === 'w' ? 'on' : ''}">Frau</button></div>
+
+    <h2>Dein Alltag</h2>
+    <div class="group" id="c-act">${ACT.map(([f, n, d]) => html`<div class="li" data-v="${f}"><div class="meta"><div class="name">${n}</div><div class="sub">${d}</div></div><div class="check ${f === v.act ? 'on' : ''}"></div></div>`)}</div>
+
+    <h2>Dein Ziel</h2>
+    <div class="goal-grid" id="c-goal">${Object.entries(GOALS).map(([k, G]) => html`<button class="goal ${k === v.goal ? 'on' : ''}" data-v="${k}"><b>${G.name}</b><span>${G.note}</span></button>`)}</div>
+
+    <div class="calc-res" id="c-res"></div>
+    <div class="sheet-foot"><button class="btn primary metal block" id="c-ok">Als Tagesziel übernehmen</button></div>`, { full: true });
+
+  let last = null;
+  const read = () => {
+    v.w = num($('#c-w', s).value); v.h = num($('#c-h', s).value); v.a = num($('#c-a', s).value);
+    const r = calcNeeds(v);
+    const box = $('#c-res', s);
+    if (!r) { box.innerHTML = '<div class="empty small">Trag Gewicht, Größe und Alter ein, dann rechne ich deinen Bedarf aus.</div>'; $('#c-ok', s).disabled = true; return; }
+    $('#c-ok', s).disabled = false;
+    const wk = Math.abs(r.weekly) < 0.05 ? 'Dein Gewicht bleibt etwa gleich.' : `Etwa ${fmt(Math.abs(r.weekly), 2)} kg ${r.weekly < 0 ? 'weniger' : 'mehr'} pro Woche.`;
+    box.innerHTML = String(html`
+      <div class="res-main"><span>Du darfst essen</span><b class="d" id="c-kcal">${fmt(r.kcal, 0)}</b><em>kcal pro Tag</em></div>
+      <div class="stats">
+        <div><b>${fmt(r.tdee, 0)}</b><span>Bedarf zum Halten</span></div>
+        <div><b>${fmt(r.bmr, 0)}</b><span>Grundumsatz</span></div>
+        <div><b>${r.kcal - r.tdee > 0 ? '+' : r.kcal < r.tdee ? '−' : ''}${fmt(Math.abs(r.kcal - r.tdee), 0)}</b><span>${r.kcal < r.tdee ? 'Defizit' : r.kcal > r.tdee ? 'Überschuss' : 'Ausgleich'}</span></div>
+      </div>
+      <div class="macro-row">
+        <div><b class="d">${r.p}</b><span>g Protein</span></div>
+        <div><b class="d">${r.c}</b><span>g Kohlenhydrate</span></div>
+        <div><b class="d">${r.f}</b><span>g Fett</span></div>
+      </div>
+      <p class="small muted" style="margin:12px 4px 0">${wk}${r.clamped ? ' Weniger solltest du nicht essen, deshalb ist das Ziel auf deinen Grundumsatz begrenzt.' : ''}</p>
+      <p class="dim tiny" style="margin:6px 4px 0">Berechnet nach der Mifflin-St-Jeor-Formel. Ein Richtwert: Wiege dich regelmäßig und passe nach 2 bis 3 Wochen an.</p>`);
+    if (last !== r.kcal && window.Motion) {
+      const el = $('#c-kcal', s), from = last ?? 0, to = r.kcal;
+      window.Motion.animate(from, to, { duration: 0.6, ease: [0.16, 1, 0.3, 1], onUpdate: (x) => { el.textContent = fmt(x, 0); } });
+    }
+    last = r.kcal;
+  };
+  $$('.calc-in', s).forEach((i) => { i.oninput = read; });
+  $$('#c-sex button', s).forEach((b) => b.onclick = () => { v.sex = b.dataset.v; $$('#c-sex button', s).forEach((x) => x.classList.toggle('on', x === b)); read(); });
+  $$('#c-act .li', s).forEach((r) => r.onclick = () => { v.act = +r.dataset.v; $$('#c-act .check', s).forEach((c) => c.classList.toggle('on', c.parentElement === r)); read(); });
+  $$('#c-goal .goal', s).forEach((b) => b.onclick = () => { v.goal = b.dataset.v; $$('#c-goal .goal', s).forEach((x) => x.classList.toggle('on', x === b)); read(); });
+  $('#c-ok', s).onclick = () => {
+    const r = calcNeeds(v); if (!r) return;
+    pr.height = v.h; pr.age = v.a; pr.activity = v.act; pr.goal = v.goal;
+    state.settings.sex = v.sex;
+    if (v.w && v.w !== currentBW()) setBW(v.w);
+    state.settings.foodGoals = { kcal: r.kcal, p: r.p, c: r.c, f: r.f, calc: true };
+    save(); s.close();
+    toast(`Tagesziel: ${fmt(r.kcal, 0)} kcal`);
+    after && after();
+  };
+  read();
 }

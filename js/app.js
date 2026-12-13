@@ -5,6 +5,7 @@ import * as train from './train.js';
 import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';
+import { calorieCalc } from './food.js';
 import { slideTo, blurIn, ticker } from './fx.js';
 
 const view = $('#view');
@@ -105,6 +106,7 @@ function more(el) {
       <label class="li"><div class="meta"><div class="name">Größe</div></div><input class="inp" id="pf-h" inputmode="numeric" value="${state.profile.height ?? ''}" placeholder="cm" style="width:96px;text-align:right;background:transparent;padding:6px 0"></label>
       <label class="li"><div class="meta"><div class="name">Alter</div></div><input class="inp" id="pf-a" inputmode="numeric" value="${state.profile.age ?? ''}" placeholder="Jahre" style="width:96px;text-align:right;background:transparent;padding:6px 0"></label>
     </div>
+    <div class="group"><div class="li" id="pf-calc"><div class="meta"><div class="name">Kalorienbedarf</div><div class="sub">${state.settings.foodGoals.calc ? state.settings.foodGoals.kcal + ' kcal am Tag für dein Ziel' : 'Aus Gewicht, Größe, Alltag und Ziel berechnen'}</div></div>${raw(CHEV)}</div></div>
     <p class="dim small" style="margin:0 4px">Dein Gewicht braucht die Kraft-Balance, Größe und Alter der Kalorienrechner.</p>
 
     <h2>Training</h2>
@@ -130,6 +132,7 @@ function more(el) {
     <button class="btn danger block" id="reset">Alle Daten löschen</button>`;
 
   $('#bw-add').onclick = () => askBodyweight(() => more(el));
+  $('#pf-calc').onclick = () => calorieCalc(() => more(el));
   $('#pf-h').onchange = (e) => { state.profile.height = num(e.target.value); save(); };
   $('#pf-a').onchange = (e) => { state.profile.age = num(e.target.value); save(); };
   $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
