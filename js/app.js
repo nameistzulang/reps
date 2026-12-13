@@ -6,6 +6,7 @@ import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';
 import { calorieCalc } from './food.js';
+import { needsOnboarding, startOnboarding } from './onboarding.js';
 import { slideTo, blurIn, ticker } from './fx.js';
 
 const view = $('#view');
@@ -109,6 +110,8 @@ function more(el) {
     <div class="group"><div class="li" id="pf-calc"><div class="meta"><div class="name">Kalorienbedarf</div><div class="sub">${state.settings.foodGoals.calc ? state.settings.foodGoals.kcal + ' kcal am Tag für dein Ziel' : 'Aus Gewicht, Größe, Alltag und Ziel berechnen'}</div></div>${raw(CHEV)}</div></div>
     <p class="dim small" style="margin:0 4px">Dein Gewicht braucht die Kraft-Balance, Größe und Alter der Kalorienrechner.</p>
 
+    <div class="group"><div class="li" id="pf-onb"><div class="meta"><div class="name">Einrichtung wiederholen</div><div class="sub">Ziel, Körperdaten und Kraft-Check neu eingeben</div></div>${raw(CHEV)}</div></div>
+
     <h2>Training</h2>
     <div class="card">
       <div class="small muted mb">Pause zwischen Sätzen</div>
@@ -122,7 +125,7 @@ function more(el) {
       <div class="li" id="bk-exp"><div class="meta"><div class="name">Backup exportieren</div><div class="sub">Am besten in iCloud Drive sichern</div></div>${raw(CHEV)}</div>
       <label class="li"><div class="meta"><div class="name">Backup importieren</div><div class="sub">Ersetzt die Daten auf diesem iPhone</div></div>${raw(CHEV)}<input type="file" accept="application/json,.json" id="bk-imp" hidden></label>
     </div>
-    <p class="dim small" style="margin:0 4px">${state.workouts.length} Trainings, ${state.plans.length} Pläne und ${Object.keys(state.food.log).length} Tage Ernährung liegen nur auf diesem Gerät.</p>
+    <p class="dim small" style="margin:0 4px">${state.workouts.filter((w) => !w.baseline).length} Trainings, ${state.plans.length} Pläne und ${Object.keys(state.food.log).length} Tage Ernährung liegen nur auf diesem Gerät.</p>
 
     <h2>App</h2>
     <div class="card small muted" style="line-height:1.55">
@@ -133,6 +136,7 @@ function more(el) {
 
   $('#bw-add').onclick = () => askBodyweight(() => more(el));
   $('#pf-calc').onclick = () => calorieCalc(() => more(el));
+  $('#pf-onb').onclick = () => startOnboarding(() => go('/train'));
   $('#pf-h').onchange = (e) => { state.profile.height = num(e.target.value); save(); };
   $('#pf-a').onchange = (e) => { state.profile.age = num(e.target.value); save(); };
   $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
@@ -173,6 +177,7 @@ async function start() {
   render();
   const sp = $('#splash');
   if (sp) setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 700); }, 1200);
+  if (needsOnboarding()) setTimeout(() => startOnboarding(() => render()), 1250);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Neue Version: einmal automatisch neu laden (nur wenn vorher schon eine Version lief)
     const had = !!navigator.serviceWorker.controller;

@@ -326,13 +326,13 @@ function goalsSheet(after) {
 }
 
 // ---------- Kalorienbedarf ----------
-const ACT = [
+export const ACT = [
   [1.2, 'Wenig Bewegung', 'Bürojob, kaum Sport'],
   [1.375, 'Leicht aktiv', 'Bürojob und 1 bis 3 Trainings pro Woche'],
   [1.55, 'Aktiv', '3 bis 5 Trainings pro Woche'],
   [1.725, 'Sehr aktiv', '6 bis 7 Trainings oder körperlicher Job'],
 ];
-const GOALS = {
+export const GOALS = {
   cut: { name: 'Abnehmen', adj: -500, p: 2.2, note: 'Etwa 0,5 kg weniger pro Woche' },
   def: { name: 'Definieren', adj: -300, p: 2.2, note: 'Langsam Fett runter, Muskeln halten' },
   keep: { name: 'Halten', adj: 0, p: 2.0, note: 'Gewicht halten, stärker werden' },

@@ -22,32 +22,36 @@ const DAY = 864e5;
 const fmtW = (v) => (v == null ? '–' : String(Math.round(v * 100) / 100).replace('.', ','));
 
 // ================= Startseite =================
+const real = () => state.workouts.filter((w) => !w.baseline);
+
 export function home(el) {
   const now = Date.now();
+  const W = real();
   const ws = weekStart(now);
-  const thisWeek = state.workouts.filter((w) => w.start >= ws);
+  const thisWeek = W.filter((w) => w.start >= ws);
   const setsWeek = thisWeek.reduce((a, w) => a + w.items.reduce((b, it) => b + it.sets.filter((s) => s.done && !s.warm).length, 0), 0);
   let streak = 0;
   for (let k = 0; k < 520; k++) {
     const a = ws - k * 7 * DAY;
-    if (state.workouts.some((w) => w.start >= a && w.start < a + 7 * DAY)) streak++;
+    if (W.some((w) => w.start >= a && w.start < a + 7 * DAY)) streak++;
     else if (k > 0) break;
   }
   const todayIdx = (new Date(now).getDay() + 6) % 7;
   const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d, i) => {
     const a = ws + i * DAY;
-    return { d, done: state.workouts.some((w) => w.start >= a && w.start < a + DAY), today: i === todayIdx };
+    return { d, done: W.some((w) => w.start >= a && w.start < a + DAY), today: i === todayIdx };
   });
   // Nächster Plan: der, der am längsten her ist
-  const lastOf = (p) => { const w = [...state.workouts].reverse().find((x) => x.planId === p.id); return w ? w.start : 0; };
+  const lastOf = (p) => { const w = [...W].reverse().find((x) => x.planId === p.id); return w ? w.start : 0; };
   const next = state.plans.length ? [...state.plans].sort((a, b) => lastOf(a) - lastOf(b))[0] : null;
   const dateStr = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const nm = (state.settings.name || '').trim();
 
   el.innerHTML = html`
     <h1>Training</h1>
-    <p class="page-sub">${dateStr}</p>
+    <p class="page-sub">${nm ? `Hey ${nm}. ` : ''}${dateStr}</p>
     ${next ? html`<div class="hero beam">
-      <div class="k">${state.workouts.length ? 'Als Nächstes dran' : 'Bereit für dein erstes Training'}</div>
+      <div class="k">${W.length ? 'Als Nächstes dran' : 'Bereit für dein erstes Training'}</div>
       <div class="t">${next.name}</div>
       <div class="s">${next.items.length} Übungen, ${next.items.reduce((a, it) => a + it.sets, 0)} Sätze, etwa ${Math.max(20, Math.round(next.items.reduce((a, it) => a + it.sets, 0) * 2.3 / 5) * 5)} Minuten</div>
       <div class="list">${next.items.slice(0, 4).map((it) => getEx(it.exId).n.split(' – ')[0]).join(', ')}${next.items.length > 4 ? ' und mehr' : ''}</div>
@@ -70,8 +74,8 @@ export function home(el) {
       <div class="li" id="free"><div class="meta"><div class="name">Freies Training</div><div class="sub">Ohne Plan, Übungen spontan wählen</div></div>${raw(CHEV)}</div>
     </div>
 
-    ${state.workouts.length ? html`<h2>Verlauf ${state.workouts.length > 5 ? html`<button class="act" id="all-hist">Alle</button>` : ''}</h2>
-      <div class="group">${state.workouts.slice(-5).reverse().map(histRow)}</div>` : ''}`;
+    ${W.length ? html`<h2>Verlauf ${W.length > 5 ? html`<button class="act" id="all-hist">Alle</button>` : ''}</h2>
+      <div class="group">${W.slice(-5).reverse().map(histRow)}</div>` : ''}`;
 
   const newPlan = () => { const p = { id: uid('p'), name: 'Neuer Plan', items: [] }; state.plans.push(p); save(); go('/plan/' + p.id); };
   $('#new-plan').onclick = newPlan;
@@ -214,7 +218,7 @@ function exBlock(it, i) {
   const e = getEx(it.exId), cfg = exCfg(it.exId), li = lastInfo(it.exId);
   const sug = it.sug;
   const allDone = it.sets.length && it.sets.every((s) => s.done);
-  const other = li && li.wname && li.wname !== state.active.name ? ` in ${li.wname}` : '';
+  const other = !li || !li.wname || li.wname === state.active.name ? '' : li.wname === 'Startwerte' ? ' (dein Startwert)' : ` in ${li.wname}`;
   const tipIcon = sug && (sug.kind === 'up' ? I.up : sug.kind === 'down' ? I.dn : I.eq);
   let no = 0;
   return html`<section class="exb ${allDone ? 'done' : ''}" data-i="${i}">
@@ -498,8 +502,8 @@ function finishScreen() {
 // ================= Verlauf =================
 export function historyList(el) {
   el.innerHTML = html`<div class="top"><button class="iconbtn" onclick="history.back()">${raw(I.back)}</button></div>
-    <h1>Verlauf</h1><p class="page-sub">${state.workouts.length} Trainings</p>
-    ${state.workouts.length ? html`<div class="group">${state.workouts.slice().reverse().map(histRow)}</div>` : html`<div class="empty">Noch keine Trainings.</div>`}`;
+    <h1>Verlauf</h1><p class="page-sub">${real().length} Trainings</p>
+    ${real().length ? html`<div class="group">${real().reverse().map(histRow)}</div>` : html`<div class="empty">Noch keine Trainings.</div>`}`;
   $$('[data-hist]').forEach((b) => b.onclick = () => go('/history/' + b.dataset.hist));
 }
 

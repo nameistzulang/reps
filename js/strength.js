@@ -143,11 +143,12 @@ export function balancePairs(ms) {
 // Effektive Sätze pro Woche je Muskel (Ø der letzten 4 Wochen; Nebenmuskel zählt halb)
 export function weeklySets(weeks = 4) {
   const since = weekStart(Date.now()) - (weeks - 1) * 7 * DAY;
-  const firstWorkout = state.workouts.length ? weekStart(state.workouts[0].start) : Date.now();
+  const realW = state.workouts.filter((w) => !w.baseline);
+  const firstWorkout = realW.length ? weekStart(realW[0].start) : Date.now();
   const effWeeks = Math.max(1, Math.min(weeks, Math.round((Date.now() - Math.max(since, firstWorkout)) / (7 * DAY)) || 1));
   const out = {};
   for (const w of state.workouts) {
-    if (w.start < since) continue;
+    if (w.start < since || w.baseline) continue;
     for (const it of w.items) {
       const e = getEx(it.exId);
       const n = it.sets.filter((s) => s.done && !s.warm).length;
