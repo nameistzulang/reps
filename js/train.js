@@ -352,7 +352,7 @@ function labelKeypad() {
   $('#kp-l').textContent = `${kp.f === 'w' ? 'Gewicht' : 'Wiederholungen'}, Satz ${kp.j + 1}`;
   $('#kp-minus').textContent = kp.f === 'w' ? `−${fmtW(inc)}` : '−1';
   $('#kp-plus').textContent = kp.f === 'w' ? `+${fmtW(inc)}` : '+1';
-  $('#kp-comma').style.visibility = kp.f === 'w' ? 'visible' : 'hidden';
+  $('#kp-comma').style.visibility = kp.f === 'w' ? '' : 'hidden';
   void it;
 }
 function markActive() {
