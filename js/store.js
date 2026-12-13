@@ -13,6 +13,7 @@ function defaults() {
     settings: {
       sex: 'm',
       restSec: 90,
+      theme: 'dark',
       foodGoals: { kcal: 2800, p: 160, c: 330, f: 85 },
       seenIntro: false,
     },

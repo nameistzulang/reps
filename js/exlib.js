@@ -130,7 +130,7 @@ export function detail(el, id) {
     </div>
     ${idx ? html`<p class="small muted" style="margin:10px 4px 0">${LEVEL(idx.idx)}. Index 100 entspricht etwa ${fmt(idx.std, 1)} kg Maximum bei deinem Körpergewicht von ${fmt(bw, 1)} kg.</p>`
       : std && !bw ? html`<p class="small muted" style="margin:10px 4px 0">Trag im Profil dein Körpergewicht ein, dann siehst du deinen Kraft-Index.</p>` : ''}
-    ${pts.length > 1 ? html`<div class="card mt">${raw(lineChart(pts, { unit: 'Geschätztes Maximum in kg', color: '#ededef' }))}</div>` : ''}
+    ${pts.length > 1 ? html`<div class="card mt">${raw(lineChart(pts, { unit: 'Geschätztes Maximum in kg' }))}</div>` : ''}
 
     <h2>Einstellungen</h2>
     <div class="group" id="cfg">

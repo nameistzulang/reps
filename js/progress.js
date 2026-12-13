@@ -8,7 +8,7 @@ import { thumb } from './exlib.js';
 import { askBodyweight, go } from './app.js';
 
 let mode = 'strength';
-const COLORS = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)', strong: '#ffffff', hl: 'var(--ok)' };
+const COLORS = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)', strong: 'var(--strong)', hl: 'var(--ok)' };
 export const BODY_GROUPS = [
   ['Brust', ['chest']], ['Schultern', ['shoulders']], ['Rücken', ['lats', 'midback', 'traps', 'lowerback']],
   ['Arme', ['biceps', 'triceps', 'forearms']], ['Bauch', ['abs']], ['Beine', ['quads', 'hamstrings', 'glutes', 'calves', 'adductors']],
@@ -67,8 +67,8 @@ export function render(el) {
         })}</div>
       </div>
       <div class="legend mt">${mode === 'strength'
-        ? raw('<span><i style="background:var(--bad)"></i>hängt hinterher</span><span><i style="background:var(--warn)"></i>etwas schwächer</span><span><i style="background:var(--ok)"></i>ausgeglichen</span><span><i style="background:#fff"></i>stark</span>')
-        : raw('<span><i style="background:var(--bad)"></i>&lt;5 Sätze/Wo</span><span><i style="background:var(--warn)"></i>5–9</span><span><i style="background:var(--ok)"></i>10–20</span><span><i style="background:#fff"></i>&gt;20</span>')}</div>
+        ? raw('<span><i style="background:var(--bad)"></i>hängt hinterher</span><span><i style="background:var(--warn)"></i>etwas schwächer</span><span><i style="background:var(--ok)"></i>ausgeglichen</span><span><i style="background:var(--strong)"></i>stark</span>')
+        : raw('<span><i style="background:var(--bad)"></i>&lt;5 Sätze/Wo</span><span><i style="background:var(--warn)"></i>5–9</span><span><i style="background:var(--ok)"></i>10–20</span><span><i style="background:var(--strong)"></i>&gt;20</span>')}</div>
     </div>
     <div class="groups">${groupInfo.map((g, i) => html`<button class="group-tile ${g.col ? 'g-' + g.col : ''}" data-g="${i}">
       ${raw(g.name === 'Beine' ? legsSVG(g.mini).replace('class="legs-map"', 'class="legs-map legs-ico"') : bodySVG(g.mini, { box: MINI_BOX[g.name] }))}<span>${g.name}</span>
@@ -118,7 +118,7 @@ function pairHtml(p) {
   const ratio = p.va / p.vb;
   const weak = ratio < 0.87 ? p.a : ratio > 1.15 ? p.b : null;
   return html`<div class="pair"><div class="lbl"><b>${p.a} ${Math.round(p.va)}</b><b>${Math.round(p.vb)} ${p.b}</b></div>
-    <div class="track"><div style="width:${pa}%;background:${raw(weak === p.a ? 'var(--bad)' : '#ededef')}"></div><div style="width:2px;background:#000"></div><div style="flex:1;background:${raw(weak === p.b ? 'var(--bad)' : 'var(--strong)')}"></div></div>
+    <div class="track"><div style="width:${pa}%;background:${raw(weak === p.a ? 'var(--bad)' : 'var(--platinum)')}"></div><div style="width:2px;background:var(--onyx)"></div><div style="flex:1;background:${raw(weak === p.b ? 'var(--bad)' : 'var(--strong)')}"></div></div>
     <div class="note">${weak ? `${weak}: ${Math.round(Math.abs(1 - (weak === p.a ? ratio : 1 / ratio)) * 100)} % Rückstand – hier aufholen.` : 'Ausgeglichen ✓'}</div></div>`;
 }
 
@@ -146,7 +146,7 @@ function exChart(id) {
   const box = $('#ex-chart');
   if (!box) return;
   box.innerHTML = lineChart(pts, { unit: 'geschätztes 1RM in kg' }) + (pts.length > 1
-    ? `<p class="small muted">Seit Beginn: <b style="color:${pts.at(-1).y >= pts[0].y ? '#ededef' : 'var(--bad)'}">${pts.at(-1).y >= pts[0].y ? '+' : ''}${fmt(((pts.at(-1).y / pts[0].y) - 1) * 100, 1)} %</b></p>` : '');
+    ? `<p class="small muted">Seit Beginn: <b style="color:${pts.at(-1).y >= pts[0].y ? 'var(--platinum)' : 'var(--bad)'}">${pts.at(-1).y >= pts[0].y ? '+' : ''}${fmt(((pts.at(-1).y / pts[0].y) - 1) * 100, 1)} %</b></p>` : '');
 }
 
 // ---------- Fotos ----------

@@ -34,8 +34,8 @@ export function render(el) {
     </div>
     <div class="card">
       <div class="ring-wrap">
-        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--graphite)" stroke-width="10"/>
-          <circle class="fg" cx="60" cy="60" r="52" fill="none" stroke="${raw(over ? 'var(--bad)' : '#ededef')}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" style="stroke:var(--graphite)" stroke-width="10"/>
+          <circle class="fg" cx="60" cy="60" r="52" fill="none" style="stroke:${raw(over ? 'var(--bad)' : 'currentColor')}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
           <div class="c"><b>${fmt(Math.abs(g.kcal - tot.kcal), 0)}</b><span>${over ? 'kcal drüber' : 'kcal übrig'}</span></div></div>
         <div class="kcal-side"><div class="muted small">Gegessen</div><div class="d kc-big">${fmt(tot.kcal, 0)}</div><div class="muted small">von ${fmt(g.kcal, 0)} kcal</div></div>
       </div>

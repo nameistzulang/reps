@@ -8,6 +8,7 @@ import * as food from './food.js';
 import { calorieCalc } from './food.js';
 import { needsOnboarding, startOnboarding } from './onboarding.js';
 import { slideTo, blurIn, ticker } from './fx.js';
+import { initTheme, setTheme, THEMES } from './theme.js';
 
 const view = $('#view');
 const CHEV = '<svg class="chev" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5"/></svg>';
@@ -101,7 +102,7 @@ function more(el) {
         <div><div class="muted small">Körpergewicht</div><div class="d" style="font-size:34px;font-weight:700;margin-top:2px">${bw ? fmt(bw, 1) : '–'}<span class="muted" style="font-size:16px;font-weight:500"> kg</span></div></div>
         <button class="btn primary small" id="bw-add">Eintragen</button>
       </div>
-      ${state.bodyweight.length > 1 ? html`<div class="mt">${raw(lineChart(state.bodyweight.slice(-60).map((b) => ({ x: keyToDate(b.d).getTime(), y: b.kg })), { color: '#ededef' }))}</div>` : ''}
+      ${state.bodyweight.length > 1 ? html`<div class="mt">${raw(lineChart(state.bodyweight.slice(-60).map((b) => ({ x: keyToDate(b.d).getTime(), y: b.kg }))))}</div>` : ''}
     </div>
     <div class="group">
       <label class="li"><div class="meta"><div class="name">Größe</div></div><input class="inp" id="pf-h" inputmode="numeric" value="${state.profile.height ?? ''}" placeholder="cm" style="width:96px;text-align:right;background:transparent;padding:6px 0"></label>
@@ -111,6 +112,10 @@ function more(el) {
     <p class="dim small" style="margin:0 4px">Dein Gewicht braucht die Kraft-Balance, Größe und Alter der Kalorienrechner.</p>
 
     <div class="group"><div class="li" id="pf-onb"><div class="meta"><div class="name">Einrichtung wiederholen</div><div class="sub">Ziel, Körperdaten und Kraft-Check neu eingeben</div></div>${raw(CHEV)}</div></div>
+
+    <h2>Darstellung</h2>
+    <div class="seg theme-seg" id="theme-seg">${THEMES.map(([v, l, ico]) => html`<button data-v="${v}" class="${(s.theme || 'dark') === v ? 'on' : ''}">${raw(ico)}${l}</button>`)}</div>
+    <p class="dim small" style="margin:8px 4px 0">Auto folgt der Einstellung deines iPhones.</p>
 
     <h2>Training</h2>
     <div class="card">
@@ -140,16 +145,21 @@ function more(el) {
   $('#pf-h').onchange = (e) => { state.profile.height = num(e.target.value); save(); };
   $('#pf-a').onchange = (e) => { state.profile.age = num(e.target.value); save(); };
   $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
+  $$('#theme-seg button').forEach((b) => b.onclick = (ev) => {
+    if (s.theme === b.dataset.v) return;
+    s.theme = b.dataset.v; save();
+    setTheme(s.theme, ev, () => $$('#theme-seg button').forEach((x) => x.classList.toggle('on', x === b)));
+  });
   $$('#sex-seg button').forEach((b) => b.onclick = () => { s.sex = b.dataset.v; save(); $$('#sex-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
   $('#bk-exp').onclick = async () => { const r = await exportBackup(); if (r === 'downloaded') toast('Backup heruntergeladen'); };
   $('#bk-imp').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     if (!(await confirmSheet('Backup importieren?', 'Die Daten auf diesem iPhone werden durch das Backup ersetzt.', 'Importieren'))) return;
-    try { await importBackup(f); await loadExercises(); toast('Backup importiert'); render(); } catch (err) { toast(err.message, 3500); }
+    try { await importBackup(f); await loadExercises(); initTheme(state.settings.theme); toast('Backup importiert'); render(); } catch (err) { toast(err.message, 3500); }
   };
   $('#reset').onclick = async () => {
     if (!(await confirmSheet('Alle Daten löschen?', 'Trainings, Pläne, Ernährung und Gewicht werden gelöscht. Exportier vorher ein Backup.', 'Alles löschen', true))) return;
-    await resetAll(); toast('Daten gelöscht'); go('/train');
+    await resetAll(); initTheme(state.settings.theme); toast('Daten gelöscht'); go('/train');
   };
 }
 
@@ -170,6 +180,7 @@ export function askBodyweight(after) {
 // ---------- Start ----------
 async function start() {
   await load();
+  initTheme(state.settings.theme);
   await loadExercises();
   window.addEventListener('hashchange', render);
   document.addEventListener('touchstart', unlockAudio, { once: true, passive: true });

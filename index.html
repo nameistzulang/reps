@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000000">
+<script>
+/* Darstellung vor dem ersten Bild setzen, damit nichts aufblitzt */
+(function () {
+  var p = 'dark', d = document.documentElement;
+  try { p = localStorage.getItem('reps-theme') || 'dark'; } catch (e) {}
+  var light = p === 'light' || (p === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  d.dataset.theme = light ? 'light' : 'dark';
+  if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('standalone');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f1f1f3' : '#000000');
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -32,6 +43,7 @@
 <div id="toast"></div>
 <div id="kp" class="kp" aria-hidden="true"></div>
 <div id="rest-slot"></div>
+<div id="sbar" aria-hidden="true"></div>
 <script src="vendor/zxing.min.js" defer></script>
 <script src="vendor/motion.js" defer></script>
 <script src="vendor/confetti.js" defer></script>

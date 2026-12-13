@@ -39,7 +39,9 @@ export function ticker(el) {
 
 export function celebrate(big = false) {
   if (!window.confetti || calm()) return;
-  const colors = ['#ffffff', '#e8e8eb', '#b9b9bf', '#8a8a90', '#5c5c62'];
+  const colors = document.documentElement.dataset.theme === 'light'
+    ? ['#0d0d0f', '#2e2e33', '#5c5d63', '#8e8e95', '#c4c4ca']
+    : ['#ffffff', '#e8e8eb', '#b9b9bf', '#8a8a90', '#5c5c62'];
   const base = { colors, ticks: 260, gravity: 0.9, scalar: 0.95, disableForReducedMotion: true, zIndex: 300 };
   window.confetti({ ...base, particleCount: big ? 140 : 70, spread: big ? 95 : 70, startVelocity: big ? 46 : 36, origin: { x: 0.5, y: 0.28 } });
   if (big) {
