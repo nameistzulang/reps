@@ -82,15 +82,27 @@ export function setLoad(e, w, bw) {
 // Alle erledigten Arbeitssätze einer Übung, neueste Einheit zuerst
 export function sessionsFor(exId, workouts = state.workouts) {
   const out = [];
+  // Gleiche Übung = gleiche ID oder gleicher Name (z. B. doppelt angelegte eigene Übung)
+  const key = nameKey(exId);
   for (let i = workouts.length - 1; i >= 0; i--) {
     const w = workouts[i];
     for (const it of w.items) {
-      if (it.exId !== exId) continue;
+      if (it.exId !== exId && nameKey(it.exId) !== key) continue;
       const sets = it.sets.filter((s) => s.done);
-      if (sets.length) out.push({ date: w.start, wid: w.id, sets, bw: w.bw });
+      if (sets.length) out.push({ date: w.start, wid: w.id, wname: w.name, sets, bw: w.bw });
     }
   }
   return out;
+}
+const nameKey = (id) => (getEx(id).n || id).toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Letzter Stand einer Übung – egal aus welchem Plan
+export function lastInfo(exId) {
+  const s = sessionsFor(exId)[0];
+  if (!s) return null;
+  const work = s.sets.filter((x) => !x.warm);
+  const top = work.length ? work.reduce((a, b) => ((b.w || 0) > (a.w || 0) ? b : a)) : s.sets[0];
+  return { date: s.date, wname: s.wname, w: top.w || 0, r: top.r || 0, sets: s.sets };
 }
 
 export function bestE1rm(sess, e) {

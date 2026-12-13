@@ -19,7 +19,7 @@ export function animBlock(e) {
   if (!a) return '';
   return `<div class="anim"><img src="${a}" alt="">${b ? `<img class="b" src="${b}" alt="">` : ''}</div>`;
 }
-export const muscleLine = (e) => [...e.p.map((m) => MUSCLES[m] || m)].join(', ') + (e.eq ? ' · ' + (EQUIP[e.eq] || '') : '');
+export const muscleLine = (e) => [...e.p.map((m) => MUSCLES[m] || m), EQUIP[e.eq]].filter(Boolean).join(', ');
 
 // ---------- Filter / Suche ----------
 const filt = { q: '', g: 'all', eq: 'all', strOnly: true };
@@ -62,7 +62,8 @@ function bindFilter(root, f, refresh) {
 function renderList(container, items, itemHtml, onClick) {
   let shown = 0;
   const PAGE = 40;
-  container.innerHTML = items.length ? '' : '<div class="empty">Keine Übung gefunden.<br><span class="small">Leg sie einfach als eigene Übung an.</span></div>';
+  container.classList.toggle('group', items.length > 0);
+  container.innerHTML = items.length ? '' : '<div class="empty">Keine Übung gefunden. Leg sie als eigene Übung an.</div>';
   const sentinel = document.createElement('div');
   const more = () => {
     const frag = document.createElement('div');
@@ -78,23 +79,23 @@ function renderList(container, items, itemHtml, onClick) {
   container.onclick = (ev) => { const it = ev.target.closest('[data-id]'); if (it) onClick(it.dataset.id, it); };
 }
 
-const exRow = (e) => html`<div class="list-item" data-id="${e.id}">${raw(thumb(e))}
+const exRow = (e) => html`<div class="li has-thumb" data-id="${e.id}">${raw(thumb(e))}
   <div class="meta"><div class="name">${e.n}</div><div class="sub">${muscleLine(e)}${e.custom ? ' · eigene' : ''}</div></div></div>`;
 
 export function library(el) {
   el.innerHTML = html`
-    <div class="top"><h1>Übungen</h1><button class="btn primary small" id="new-ex">+ Eigene</button></div>
+    <div class="top"><h1>Übungen</h1><button class="btn small" id="new-ex">Eigene Übung</button></div>
+    <p class="page-sub" id="cnt"></p>
     ${filterBar(filt)}
-    <div class="row between mt"><span class="dim small" id="cnt"></span>
-      <label class="small muted row gap-s"><input type="checkbox" id="stronly" ${filt.strOnly ? 'checked' : ''}> nur Kraftübungen</label></div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${filt.strOnly ? '' : 'on'}" id="stronly">Auch Dehnen und Cardio</button></div>
     <div id="list" class="mt"></div>`;
   const refresh = () => {
     const items = filtered();
-    $('#cnt').textContent = `${items.length} Übungen`;
+    $('#cnt').textContent = `${items.length} Übungen mit Bildern`;
     renderList($('#list'), items, exRow, (id) => go('/ex/' + encodeURIComponent(id)));
   };
   bindFilter(el, filt, refresh);
-  $('#stronly').onchange = (e) => { filt.strOnly = e.target.checked; refresh(); };
+  $('#stronly').onclick = (e) => { filt.strOnly = !filt.strOnly; e.target.classList.toggle('on', !filt.strOnly); refresh(); };
   $('#new-ex').onclick = () => editCustom(null, (id) => go('/ex/' + encodeURIComponent(id)));
   refresh();
 }
@@ -114,38 +115,39 @@ export function detail(el, id) {
       ${e.custom ? html`<button class="btn ghost small" id="edit-ex">Bearbeiten</button>` : ''}</div>
     ${raw(animBlock(e))}
     <h1 class="ex-title">${e.n}</h1>
-    ${e.en && e.en !== e.n ? html`<div class="dim small" style="margin-top:-8px">${e.en}</div>` : ''}
-    <div class="row wrap gap-s mt">
+    ${e.en && e.en !== e.n ? html`<div class="dim small">${e.en}</div>` : ''}
+    <div class="row wrap gap-s" style="margin-top:10px">
       ${e.p.map((m) => html`<span class="badge acc">${MUSCLES[m]}</span>`)}
       ${e.s.map((m) => html`<span class="badge">${MUSCLES[m]}</span>`)}
       <span class="badge">${EQUIP[e.eq] || ''}</span>${e.c ? html`<span class="badge">${CATS[e.c] || ''}</span>` : ''}
     </div>
 
     <h2>Dein Stand</h2>
-    <div class="stat-row">
-      <div class="stat"><b>${best ? fmt(best, 1) : '–'}</b><span>bestes 1RM (geschätzt)${perHand(e) ? ' /Hantel' : ''}</span></div>
-      <div class="stat"><b>${sess.length}</b><span>Einheiten</span></div>
-      <div class="stat"><b>${idx ? Math.round(idx.idx) : '–'}</b><span>Kraft-Index</span></div>
+    <div class="stats">
+      <div><b>${best ? fmt(best, 1) : '–'}</b><span>Maximum geschätzt${perHand(e) ? ', pro Hantel' : ''}</span></div>
+      <div><b>${sess.length}</b><span>Einheiten</span></div>
+      <div><b>${idx ? Math.round(idx.idx) : '–'}</b><span>Kraft-Index</span></div>
     </div>
-    ${idx ? html`<p class="small muted">Niveau: <b style="color:var(--tx)">${LEVEL(idx.idx)}</b> · Richtwert für 100: ~${fmt(idx.std, 1)} kg 1RM bei ${fmt(bw, 1)} kg Körpergewicht</p>`
-      : std && !bw ? html`<p class="small muted">Trag unter „Mehr“ dein Körpergewicht ein, dann siehst du deinen Kraft-Index.</p>` : ''}
-    ${pts.length ? html`<div class="card mt">${raw(lineChart(pts, { unit: 'geschätztes 1RM in kg' }))}</div>` : ''}
+    ${idx ? html`<p class="small muted" style="margin:10px 4px 0">${LEVEL(idx.idx)}. Index 100 entspricht etwa ${fmt(idx.std, 1)} kg Maximum bei deinem Körpergewicht von ${fmt(bw, 1)} kg.</p>`
+      : std && !bw ? html`<p class="small muted" style="margin:10px 4px 0">Trag im Profil dein Körpergewicht ein, dann siehst du deinen Kraft-Index.</p>` : ''}
+    ${pts.length > 1 ? html`<div class="card mt">${raw(lineChart(pts, { unit: 'Geschätztes Maximum in kg', color: '#ededef' }))}</div>` : ''}
 
-    <h2>Einstellungen für die Übung</h2>
-    <div class="card tap" id="cfg">
-      <div class="row between"><span>Wiederholungsbereich</span><b>${cfg.rmin}–${cfg.rmax}</b></div>
-      <div class="row between mt"><span>Steigerung</span><b>+${fmt(cfg.inc, 2)} kg${perHand(e) ? ' /Hantel' : ''}</b></div>
-      <div class="row between mt"><span>Pause</span><b>${cfg.rest} s</b></div>
-      <p class="dim small">Steigerung wird vorgeschlagen, sobald du in allen Sätzen ${cfg.rmax} Wdh. schaffst.</p>
+    <h2>Einstellungen</h2>
+    <div class="group" id="cfg">
+      <div class="li"><div class="meta"><div class="name">Wiederholungen</div></div><div class="end">${cfg.rmin} bis ${cfg.rmax}</div></div>
+      <div class="li"><div class="meta"><div class="name">Steigerung</div></div><div class="end">${fmt(cfg.inc, 2)} kg${perHand(e) ? ' pro Hantel' : ''}</div></div>
+      <div class="li"><div class="meta"><div class="name">Pause</div></div><div class="end">${cfg.rest} s</div></div>
     </div>
+    <p class="dim small" style="margin:0 4px">Sobald du in jedem Satz ${cfg.rmax} Wiederholungen schaffst, schlägt REPS mehr Gewicht vor.</p>
 
-    ${sess.length ? html`<h2>Verlauf</h2>${sess.slice(0, 12).map((s) => html`
-      <div class="card"><div class="row between"><b>${fmtDate(s.date)}</b><span class="dim small">1RM ~${fmt(bestE1rm(s, e), 1)}</span></div>
-      <div class="muted small mt">${s.sets.map((x) => `${x.warm ? 'W ' : ''}${x.r}×${fmt(x.w, 2)}`).join('  ·  ')}</div></div>`)}` : ''}
+    ${sess.length ? html`<h2>Verlauf</h2><div class="group">${sess.slice(0, 12).map((s) => html`
+      <div class="li" style="cursor:default"><div class="meta"><div class="name">${fmtDate(s.date)}</div><div class="sub">${s.wname || ''}</div>
+        <div class="setchips">${s.sets.map((x) => html`<span class="setchip ${x.warm ? 'w' : ''}">${fmt(x.w, 2)} × ${x.r}</span>`)}</div></div>
+        <div class="end small">${fmt(bestE1rm(s, e), 1)} kg</div></div>`)}</div>` : ''}
 
-    ${e.in && e.in.length ? html`<h2>Ausführung</h2><div class="card small muted"><ol style="margin:0;padding-left:18px">${e.in.map((t) => html`<li style="margin-bottom:6px">${t}</li>`)}</ol>
+    ${e.in && e.in.length ? html`<h2>Ausführung</h2><div class="card small muted" style="line-height:1.55"><ol style="margin:0;padding-left:18px">${e.in.map((t) => html`<li style="margin-bottom:8px">${t}</li>`)}</ol>
       ${e.custom ? '' : html`<p class="dim tiny">Beschreibung aus der englischen Übungsdatenbank.</p>`}</div>` : ''}
-    ${e.custom ? html`<button class="btn ghost block mt" id="del-ex" style="color:var(--bad)">Übung löschen</button>` : ''}`;
+    ${e.custom ? html`<button class="btn danger block mt" id="del-ex">Übung löschen</button>` : ''}`;
 
   $('#cfg').onclick = () => editCfg(id, () => detail(el, id));
   if (e.custom) {
@@ -230,7 +232,7 @@ export function pickExercises(onDone, { multi = true, title = 'Übungen hinzufü
     <div class="sheet-foot"><button class="btn primary block" id="pk-ok" ${multi ? '' : 'hidden'}>Hinzufügen</button></div>`, { full: true });
   const ok = $('#pk-ok', s);
   const upd = () => { ok.textContent = sel.length ? `${sel.length} hinzufügen` : 'Auswählen'; ok.disabled = !sel.length; ok.style.opacity = sel.length ? 1 : .5; };
-  const row = (e) => html`<div class="list-item" data-id="${e.id}">${raw(thumb(e))}
+  const row = (e) => html`<div class="li has-thumb" data-id="${e.id}">${raw(thumb(e))}
     <div class="meta"><div class="name">${e.n}</div><div class="sub">${muscleLine(e)}</div></div>
     ${multi ? raw(`<div class="check ${sel.includes(e.id) ? 'on' : ''}"></div>`) : ''}</div>`;
   const refresh = () => renderList($('#pk-list', s), filtered(f), row, (id, node) => {

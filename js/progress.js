@@ -50,8 +50,9 @@ export function render(el) {
   const strong = mode === 'strength' ? Object.entries(ms.muscles).filter(([, o]) => o.rel > 1.12) : [];
 
   el.innerHTML = html`
-    <div class="top"><h1>Fortschritt</h1></div>
-    ${bw ? '' : html`<div class="card" style="border:1px solid var(--warn)"><b>Körpergewicht fehlt</b><p class="muted small">Damit die Kraft-Balance funktioniert, brauch ich dein Gewicht (und gern deine Größe).</p><button class="btn primary small" id="bw-now">Jetzt eintragen</button></div>`}
+    <h1>Fortschritt</h1>
+    <p class="page-sub">${mode === 'strength' ? 'Welche Muskeln im Vergleich hinterherhängen' : 'Wie viel du jeden Muskel trainierst'}</p>
+    ${bw ? '' : html`<div class="card"><b>Körpergewicht fehlt</b><p class="muted small">Die Kraft-Balance vergleicht deine Gewichte mit deinem Körpergewicht.</p><button class="btn primary small mt" id="bw-now">Gewicht eintragen</button></div>`}
     <div class="seg" id="mode">
       <button data-m="strength" class="${mode === 'strength' ? 'on' : ''}">Kraft-Balance</button>
       <button data-m="volume" class="${mode === 'volume' ? 'on' : ''}">Trainingsvolumen</button>
@@ -59,7 +60,7 @@ export function render(el) {
     <div class="card mt body-card">
       ${raw(bodySVG(colors))}
       <div class="legs-wrap">${raw(legsSVG(colors))}
-        <div class="legs-list"><div class="tiny" style="letter-spacing:.3em;color:var(--tx3)">BEINE</div>${['quads', 'hamstrings', 'glutes', 'calves'].map((m) => {
+        <div class="legs-list"><div class="tiny" style="letter-spacing:.3em;color:var(--ash)">BEINE</div>${['quads', 'hamstrings', 'glutes', 'calves'].map((m) => {
           const c = colors[m];
           const v = mode === 'strength' ? (ms.muscles[m] ? Math.round(ms.muscles[m].rel * 100) + ' %' : '–') : fmt(vs[m] || 0, 0) + ' Sätze';
           return html`<div class="r" data-m="${m}"><i style="background:${raw(c ? COLORS[c] : 'var(--none)')}"></i><span>${MUSCLES[m]}</span><b>${v}</b></div>`;
@@ -72,9 +73,9 @@ export function render(el) {
     <div class="groups">${groupInfo.map((g, i) => html`<button class="group-tile ${g.col ? 'g-' + g.col : ''}" data-g="${i}">
       ${raw(g.name === 'Beine' ? legsSVG(g.mini).replace('class="legs-map"', 'class="legs-map legs-ico"') : bodySVG(g.mini, { box: MINI_BOX[g.name] }))}<span>${g.name}</span>
       <b>${g.val == null ? '–' : mode === 'strength' ? Math.round(g.val * 100) + '%' : fmt(g.val, 0)}</b></button>`)}</div>
-    <p class="dim tiny center">${mode === 'strength' ? '100 % = dein Durchschnitt über alle Muskeln. Tippe auf einen Muskel für Details.' : 'Arbeitssätze pro Woche (Ø letzte 4 Wochen), Nebenmuskeln zählen halb.'}</p>
+    <p class="dim small center" style="margin:4px 10px 0">${mode === 'strength' ? '100 % ist dein Durchschnitt über alle Muskeln. Tipp auf einen Muskel für Details.' : 'Arbeitssätze pro Woche im Schnitt der letzten 4 Wochen. Nebenmuskeln zählen halb.'}</p>
 
-    <h2>Analyse</h2>
+    <h2>Was du tun kannst</h2>
     ${mode === 'strength' && !hasStrength ? html`<div class="card muted small">Sobald du ein paar Trainings mit Gewichten eingetragen hast${bw ? '' : ' und dein Körpergewicht drin ist'}, siehst du hier, welche Muskeln hinterherhängen.</div>` : ''}
     ${lagging.map(([m, o]) => html`<div class="insight" data-m="${m}"><span class="dot" style="background:${raw(COLORS[mode === 'strength' ? strengthColor(o.rel) : volumeColor(o)] || 'var(--none)')}"></span>
       <span><b>${MUSCLES[m]}</b> ${mode === 'strength' ? `hängt hinterher (${Math.round(o.rel * 100)} % vom Schnitt)` : `nur ${fmt(o, 1)} Sätze/Woche`}<br><span class="muted small">${TIPS[m] || ''}</span></span></div>`)}
@@ -83,13 +84,13 @@ export function render(el) {
 
     ${mode === 'strength' && hasStrength ? html`<h2>Vergleiche</h2><div class="card">${balancePairs(ms).map(pairHtml)}</div>` : ''}
 
-    <h2>Übungs-Fortschritt</h2>
+    <h2>Übungen</h2>
     <div class="card">
       ${trained.length ? html`<select class="inp" id="ex-sel">${trained.map((id) => html`<option value="${id}">${getEx(id).n}</option>`)}</select><div id="ex-chart" class="mt"></div>`
         : html`<div class="empty small">Noch keine Trainings.</div>`}
     </div>
 
-    <h2>Fortschrittsfotos</h2>
+    <h2>Fotos</h2>
     <div class="card">
       <div id="photos" class="photo-grid"></div>
       <div class="row gap mt"><label class="btn primary grow" style="cursor:pointer">+ Foto<input type="file" accept="image/*" id="ph-in" hidden></label>
@@ -117,7 +118,7 @@ function pairHtml(p) {
   const ratio = p.va / p.vb;
   const weak = ratio < 0.87 ? p.a : ratio > 1.15 ? p.b : null;
   return html`<div class="pair"><div class="lbl"><b>${p.a} ${Math.round(p.va)}</b><b>${Math.round(p.vb)} ${p.b}</b></div>
-    <div class="track"><div style="width:${pa}%;background:${raw(weak === p.a ? 'var(--bad)' : 'var(--acc)')}"></div><div style="width:2px;background:var(--bg)"></div><div style="flex:1;background:${raw(weak === p.b ? 'var(--bad)' : 'var(--strong)')}"></div></div>
+    <div class="track"><div style="width:${pa}%;background:${raw(weak === p.a ? 'var(--bad)' : '#ededef')}"></div><div style="width:2px;background:#000"></div><div style="flex:1;background:${raw(weak === p.b ? 'var(--bad)' : 'var(--strong)')}"></div></div>
     <div class="note">${weak ? `${weak}: ${Math.round(Math.abs(1 - (weak === p.a ? ratio : 1 / ratio)) * 100)} % Rückstand – hier aufholen.` : 'Ausgeglichen ✓'}</div></div>`;
 }
 
@@ -131,7 +132,7 @@ function muscleSheet(keys, title, ms, vs) {
         ${o.list.map((x) => html`<div class="small mt row between"><span>${x.name}</span><span class="muted">${Math.round(x.idx)} · 1RM ~${fmt(x.e1rm, 1)} kg${x.old ? ' (alt)' : ''}</span></div>`)}`
         : STRENGTH_MUSCLES.includes(m) ? html`<div class="dim small mt">Noch keine Gewichte für diesen Muskel.</div>` : html`<div class="dim small mt">Fließt nur ins Volumen ein (keine Kraft-Richtwerte).</div>`}
       ${TIPS[m] ? html`<p class="small muted">${TIPS[m]}</p>` : ''}
-      ${recommendFor(m, 3).length ? html`<div class="dim tiny">Passende Übungen:</div>${recommendFor(m, 3).map((e) => html`<div class="list-item" data-ex="${e.id}" style="background:var(--bg2);margin-top:6px">${raw(thumb(e))}<div class="meta"><div class="name small">${e.n}</div></div></div>`)}` : ''}
+      ${recommendFor(m, 3).length ? html`<div class="dim tiny">Passende Übungen:</div>${recommendFor(m, 3).map((e) => html`<div class="list-item" data-ex="${e.id}" style="background:var(--graphite);margin-top:6px">${raw(thumb(e))}<div class="meta"><div class="name small">${e.n}</div></div></div>`)}` : ''}
     </div>`;
   });
   const s = sheet(html`<div class="pad"><h3>${title}</h3><div class="mt">${rows}</div>
@@ -145,7 +146,7 @@ function exChart(id) {
   const box = $('#ex-chart');
   if (!box) return;
   box.innerHTML = lineChart(pts, { unit: 'geschätztes 1RM in kg' }) + (pts.length > 1
-    ? `<p class="small muted">Seit Beginn: <b style="color:${pts.at(-1).y >= pts[0].y ? 'var(--acc)' : 'var(--bad)'}">${pts.at(-1).y >= pts[0].y ? '+' : ''}${fmt(((pts.at(-1).y / pts[0].y) - 1) * 100, 1)} %</b></p>` : '');
+    ? `<p class="small muted">Seit Beginn: <b style="color:${pts.at(-1).y >= pts[0].y ? '#ededef' : 'var(--bad)'}">${pts.at(-1).y >= pts[0].y ? '+' : ''}${fmt(((pts.at(-1).y / pts[0].y) - 1) * 100, 1)} %</b></p>` : '');
 }
 
 // ---------- Fotos ----------

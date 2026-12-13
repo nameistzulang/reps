@@ -201,12 +201,12 @@ export function suggestion(exId, tmpl) {
   const unit = perHand(e) ? ' pro Hantel' : '';
   const round = (v) => Math.round(v / (cfg.inc || 1)) * (cfg.inc || 1);
   if (topW === 0) {
-    if (minR >= cfg.rmax) return { w: 0, r: cfg.rmax + 1, kind: 'up', text: `Alle Sätze ≥ ${cfg.rmax} Wdh. – Zeit für Zusatzgewicht oder eine schwerere Variante.` };
-    return { w: 0, r: minR + 1, kind: 'reps', text: `Versuch +1 Wdh. pro Satz (Ziel ${cfg.rmax}).` };
+    if (minR >= cfg.rmax) return { w: 0, r: cfg.rmax + 1, kind: 'up', text: `Überall ${cfg.rmax}+ Wdh. geschafft. Zeit für Zusatzgewicht oder eine schwerere Variante.` };
+    return { w: 0, r: minR + 1, kind: 'reps', text: `Heute eine Wiederholung mehr pro Satz. Ziel sind ${cfg.rmax}.` };
   }
   if (minR >= cfg.rmax) {
     const nw = topW + (cfg.inc || 2.5);
-    return { w: nw, r: cfg.rmin, kind: 'up', text: `Steigern auf ${fmtW(nw)} kg${unit} – letztes Mal alle Sätze ≥ ${cfg.rmax} Wdh. geschafft.` };
+    return { w: nw, r: cfg.rmin, kind: 'up', text: `Heute ${fmtW(nw)} kg${unit}. Letztes Mal hast du in jedem Satz ${cfg.rmax} Wdh. geschafft.` };
   }
   if (minR < cfg.rmin) {
     // Zweimal hintereinander unter dem Bereich? → Gewicht runter
@@ -215,11 +215,11 @@ export function suggestion(exId, tmpl) {
     const prevFail = prevTop === topW && prev.filter((s) => (s.w || 0) === topW).some((s) => (s.r || 0) < cfg.rmin);
     if (prevFail) {
       const nw = Math.max(cfg.inc || 1, round(topW * 0.9));
-      return { w: nw, r: cfg.rmin, kind: 'down', text: `Zweimal unter ${cfg.rmin} Wdh. – geh auf ${fmtW(nw)} kg runter und bau neu auf.` };
+      return { w: nw, r: cfg.rmin, kind: 'down', text: `Zweimal unter ${cfg.rmin} Wdh. Geh auf ${fmtW(nw)} kg runter und bau sauber neu auf.` };
     }
-    return { w: topW, r: cfg.rmin, kind: 'hold', text: `Gleiches Gewicht – Ziel diesmal ${cfg.rmin}+ Wdh. in jedem Satz.` };
+    return { w: topW, r: cfg.rmin, kind: 'hold', text: `Gewicht halten und in jedem Satz mindestens ${cfg.rmin} Wdh. schaffen.` };
   }
-  return { w: topW, r: Math.min(cfg.rmax, minR + 1), kind: 'reps', text: `Gleiches Gewicht, +1 Wdh. – bei ${cfg.rmax} Wdh. in allen Sätzen wird gesteigert.` };
+  return { w: topW, r: Math.min(cfg.rmax, minR + 1), kind: 'reps', text: `Gleiches Gewicht, eine Wiederholung mehr. Bei ${cfg.rmax} in jedem Satz geht's hoch.` };
 }
 const fmtW = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 

@@ -27,17 +27,17 @@ export function render(el) {
   const over = tot.kcal > g.kcal;
   const C = 2 * Math.PI * 52;
   el.innerHTML = html`
-    <div class="top"><h1>Essen</h1><button class="iconbtn" id="goals">${raw(I.gear)}</button></div>
-    <div class="row between card" style="padding:8px">
+    <div class="top"><h1>Essen</h1><button class="iconbtn" id="goals" aria-label="Ziele">${raw(I.gear)}</button></div>
+    <div class="day-nav">
       <button class="iconbtn plain" id="prev">${raw(I.l)}</button><b>${fmtDayKey(day)}</b><button class="iconbtn plain" id="next">${raw(I.r)}</button>
     </div>
-    <div class="card hud">
+    <div class="card">
       <div class="ring-wrap">
-        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--card2)" stroke-width="10"/>
-          <circle cx="60" cy="60" r="52" fill="none" stroke="${raw(over ? 'var(--bad)' : 'var(--acc)')}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--graphite)" stroke-width="10"/>
+          <circle class="fg" cx="60" cy="60" r="52" fill="none" stroke="${raw(over ? 'var(--bad)' : '#ededef')}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
           <div class="c"><b>${fmt(Math.abs(g.kcal - tot.kcal), 0)}</b><span>${over ? 'kcal drüber' : 'kcal übrig'}</span></div></div>
         <div class="macros">
-          ${macroBar('Kalorien', tot.kcal, g.kcal, 'kcal', 'var(--acc)')}
+          ${macroBar('Kalorien', tot.kcal, g.kcal, 'kcal', '#ededef')}
           ${macroBar('Protein', tot.p, g.p, 'g', 'var(--p)')}
           ${macroBar('Kohlenhydrate', tot.c, g.c, 'g', 'var(--c)')}
           ${macroBar('Fett', tot.f, g.f, 'g', 'var(--f)')}
@@ -47,10 +47,10 @@ export function render(el) {
     ${MEALS.map(([k, name]) => {
       const items = log.filter((e) => e.meal === k);
       const t = sumVals(items);
-      return html`<div class="meal"><div class="meal-h"><b>${name}</b><span class="muted small">${fmt(t.kcal, 0)} kcal</span><button class="btn small primary" data-add="${k}">+</button></div>
+      return html`<div class="meal"><div class="meal-h"><b>${name}</b><span class="kcal">${fmt(t.kcal, 0)} kcal</span><button class="addbtn" data-add="${k}" aria-label="${name} hinzufügen"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
         ${items.map((e) => html`<div class="food-row" data-e="${e.id}">${e.img ? raw(`<div class="food-img" style="background-image:url('${esc(e.img)}')"></div>`) : raw('<div class="food-img"></div>')}
           <div class="meta"><div class="name">${e.name}</div><div class="dim small">${e.quick ? 'Schnell-Eintrag' : fmt(e.g, 0) + ' g'}${e.brand ? ' · ' + e.brand : ''}</div></div>
-          <div class="right small"><b>${fmt(entryVals(e).kcal, 0)}</b><div class="dim tiny">${fmt(entryVals(e).p, 0)} g P</div></div></div>`)}
+          <div class="right"><div class="kc">${fmt(entryVals(e).kcal, 0)}</div><div class="dim tiny">${fmt(entryVals(e).p, 0)} g Protein</div></div></div>`)}
       </div>`;
     })}
     <p class="dim tiny center">Lebensmittel-Daten: Open Food Facts (ODbL)</p>`;
@@ -136,13 +136,13 @@ function addSheet(meal, after) {
   show();
 }
 
-const foodRow = (f, i) => html`<div class="food-row" data-i="${i}" style="border-top:0;background:var(--card);border-radius:12px;margin-bottom:7px">
+const foodRow = (f, i) => html`<div class="food-row" data-i="${i}">
   ${f.img ? raw(`<div class="food-img" style="background-image:url('${esc(f.img)}')"></div>`) : raw('<div class="food-img"></div>')}
   <div class="meta"><div class="name">${f.name}</div><div class="dim small">${f.brand || ''}</div></div>
-  <div class="right small"><b>${fmt(f.per100.kcal, 0)}</b><div class="dim tiny">kcal/100 g · ${fmt(f.per100.p, 0)} P</div></div></div>`;
+  <div class="right"><div class="kc">${fmt(f.per100.kcal, 0)}</div><div class="dim tiny">kcal je 100 g</div></div></div>`;
 
 function listTab(body, list, pick, empty) {
-  body.innerHTML = list.length ? String(html`${list.map(foodRow)}`) : `<div class="empty small">${esc(empty)}</div>`;
+  body.innerHTML = list.length ? `<div class="meal" style="padding:4px 0">${String(html`${list.map(foodRow)}`)}</div>` : `<div class="empty small">${esc(empty)}</div>`;
   $$('[data-i]', body).forEach((r) => r.onclick = () => pick(list[+r.dataset.i]));
 }
 

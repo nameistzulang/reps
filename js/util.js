@@ -119,7 +119,7 @@ export function confirmSheet(title, text, okLabel = 'OK', danger = false) {
 }
 
 // Kleines SVG-Liniendiagramm. pts: [{x: timestamp, y: number}]
-export function lineChart(pts, { h = 150, unit = '', color = 'var(--acc)' } = {}) {
+export function lineChart(pts, { h = 150, unit = '', color = '#ededef' } = {}) {
   if (!pts.length) return '<div class="empty small">Noch keine Daten</div>';
   const W = 340, H = h, pl = 34, pr = 10, pt = 12, pb = 22;
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
@@ -146,7 +146,7 @@ export function lineChart(pts, { h = 150, unit = '', color = 'var(--acc)' } = {}
   </svg>${unit ? `<div class="chart-unit">${esc(unit)}</div>` : ''}`;
 }
 
-export function barChart(items, { h = 130, color = 'var(--acc)' } = {}) {
+export function barChart(items, { h = 130, color = '#ededef' } = {}) {
   // items: [{label, v}]
   const W = 340, H = h, pb = 20, pt = 14;
   const max = Math.max(1, ...items.map((i) => i.v));
