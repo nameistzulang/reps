@@ -427,3 +427,9 @@ body.kp-open .rest { display: none; }
 .macro-row span { font-size: 12.5px; color: var(--pewter); }
 .calc-row { width: 100%; border: 0; background: var(--onyx); border-radius: 20px; margin-bottom: 12px; text-align: left; }
 .calc-hero { margin-bottom: 14px; }
+.kcal-side { flex: 1; }
+.kc-big { font-size: 38px; font-weight: 750; line-height: 1.1; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.macros3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.macro .ml { font-size: 13px; color: var(--pewter); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.macro .mv { font-size: 17px; font-weight: 650; margin: 2px 0 7px; white-space: nowrap; }
+.macro .mv span { font-family: var(--text); font-size: 12px; font-weight: 500; color: var(--pewter); }

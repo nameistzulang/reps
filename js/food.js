@@ -37,12 +37,12 @@ export function render(el) {
         <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--graphite)" stroke-width="10"/>
           <circle class="fg" cx="60" cy="60" r="52" fill="none" stroke="${raw(over ? 'var(--bad)' : '#ededef')}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
           <div class="c"><b>${fmt(Math.abs(g.kcal - tot.kcal), 0)}</b><span>${over ? 'kcal drüber' : 'kcal übrig'}</span></div></div>
-        <div class="macros">
-          ${macroBar('Kalorien', tot.kcal, g.kcal, 'kcal', '#ededef')}
-          ${macroBar('Protein', tot.p, g.p, 'g', 'var(--p)')}
-          ${macroBar('Kohlenhydrate', tot.c, g.c, 'g', 'var(--c)')}
-          ${macroBar('Fett', tot.f, g.f, 'g', 'var(--f)')}
-        </div>
+        <div class="kcal-side"><div class="muted small">Gegessen</div><div class="d kc-big">${fmt(tot.kcal, 0)}</div><div class="muted small">von ${fmt(g.kcal, 0)} kcal</div></div>
+      </div>
+      <div class="macros3">
+        ${macroBar('Protein', tot.p, g.p, 'g', 'var(--p)')}
+        ${macroBar('Kohlenhydrate', tot.c, g.c, 'g', 'var(--c)')}
+        ${macroBar('Fett', tot.f, g.f, 'g', 'var(--f)')}
       </div>
     </div>
     ${state.settings.foodGoals.calc ? html`<button class="li calc-row" id="calc-open"><div class="meta"><div class="name">${(GOALS[state.profile.goal] || GOALS.keep).name}: ${fmt(g.kcal, 0)} kcal am Tag</div><div class="sub">Bedarf neu berechnen</div></div>${raw(CHEV)}</button>`
@@ -72,8 +72,8 @@ export function render(el) {
 
 function macroBar(label, v, goal, unit, color) {
   const p = Math.min(100, (v / (goal || 1)) * 100);
-  return html`<div class="macro"><div class="l"><span>${label}</span><span class="muted">${fmt(v, 0)} / ${fmt(goal, 0)} ${unit}</span></div>
-    <div class="bar-h"><div style="width:${p}%;background:${raw(v > goal * 1.05 && label === 'Kalorien' ? 'var(--bad)' : color)}"></div></div></div>`;
+  return html`<div class="macro"><div class="ml">${label}</div><div class="mv d">${fmt(v, 0)}<span> / ${fmt(goal, 0)} ${unit}</span></div>
+    <div class="bar-h"><div style="width:${p}%;background:${raw(color)}"></div></div></div>`;
 }
 
 // ---------- Open Food Facts ----------

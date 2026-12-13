@@ -1,5 +1,5 @@
 // Service Worker: App offline verfügbar machen
-const VERSION = 'reps-v5';
+const VERSION = 'reps-v6';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/data.js', 'js/strength.js', 'js/body.js',
