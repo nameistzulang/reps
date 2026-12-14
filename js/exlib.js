@@ -4,15 +4,29 @@ import { allExercises, getEx, exImg, MUSCLES, GROUPS, EQUIP, CATS, exCfg, sessio
 import { exerciseIndex, standardFor, LEVEL } from './strength.js';
 import { $, $$, html, raw, esc, toast, sheet, confirmSheet, num, fmt, fmtDate, lineChart, uid, fileToDataURL, debounce } from './util.js';
 import { go } from './app.js';
+import { ANIM } from './exdata.js';
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 const BACK_ICON = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
 
+// 3D-Figur: Glühfarbe passend zur Akzentfarbe (immer auf dunkler Bühne)
+const GLOW = { platin: '#e8eaf0', gold: '#e9bd5c', kupfer: '#e79c7c', jade: '#6fd1ac', amethyst: '#b99af0', rubin: '#ff7d91', prisma: '#d8ccff' };
+export function figBlock(key) {
+  return `<div class="fig3d" data-fig="${key}"><div class="fig-load">3D-Figur lädt …</div><div class="fig-hint">Ziehen zum Drehen</div></div>`;
+}
+export function bindFig(root) {
+  const box = root.querySelector('.fig3d'); if (!box) return;
+  import('./exfig.js').then(({ mountFigure }) => mountFigure(box, box.dataset.fig, GLOW[state.game?.accent] || GLOW.platin))
+    .then(() => box.classList.add('ready'))
+    .catch((err) => { console.warn(err); box.querySelector('.fig-load').textContent = '3D-Figur konnte nicht laden'; });
+}
+
 export function thumb(e, { big = false, anim = false } = {}) {
   const a = exImg(e, 0), b = e.img > 1 ? exImg(e, 1) : null;
+  const t3 = ANIM[e.id] ? '<span class="t3d">3D</span>' : '';
   if (!a) return `<div class="thumb ${big ? 'big' : ''}"><span class="ph">${esc((e.n || '?').slice(0, 2).toUpperCase())}</span></div>`;
-  if (anim && b) return `<div class="thumb anim-t ${big ? 'big' : ''}"><img src="${a}" loading="lazy" alt=""><img class="b" src="${b}" loading="lazy" alt=""></div>`;
-  return `<div class="thumb ${big ? 'big' : ''}"><img src="${a}" loading="lazy" alt=""></div>`;
+  if (anim && b) return `<div class="thumb anim-t ${big ? 'big' : ''}"><img src="${a}" loading="lazy" alt=""><img class="b" src="${b}" loading="lazy" alt="">${t3}</div>`;
+  return `<div class="thumb ${big ? 'big' : ''}"><img src="${a}" loading="lazy" alt="">${t3}</div>`;
 }
 export function animBlock(e) {
   const a = exImg(e, 0), b = e.img > 1 ? exImg(e, 1) : null;
@@ -113,7 +127,7 @@ export function detail(el, id) {
   el.innerHTML = html`
     <div class="top"><button class="iconbtn" onclick="history.back()">${raw(BACK_ICON)}</button><div class="grow"></div>
       ${e.custom ? html`<button class="btn ghost small" id="edit-ex">Bearbeiten</button>` : ''}</div>
-    ${raw(animBlock(e))}
+    ${raw(ANIM[id] ? figBlock(ANIM[id]) : animBlock(e))}
     <h1 class="ex-title">${e.n}</h1>
     ${e.en && e.en !== e.n ? html`<div class="dim small">${e.en}</div>` : ''}
     <div class="row wrap gap-s" style="margin-top:10px">
@@ -150,6 +164,7 @@ export function detail(el, id) {
     ${e.custom ? html`<button class="btn danger block mt" id="del-ex">Übung löschen</button>` : ''}`;
 
   $('#cfg').onclick = () => editCfg(id, () => detail(el, id));
+  bindFig(el);
   if (e.custom) {
     $('#edit-ex').onclick = () => editCustom(e, () => detail(el, id));
     $('#del-ex').onclick = async () => {
