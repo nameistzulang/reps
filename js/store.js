@@ -27,8 +27,13 @@ function defaults() {
     food: { log: {}, recent: [], own: [] },
     profile: { height: null, age: null },
     photos: [],
+    game: {},
+    friends: [],
+    appv: APPV,
   };
 }
+// Datenstand der App. Steigt er, wird vorher automatisch ein Schnappschuss der alten Daten abgelegt.
+export const APPV = 11;
 
 // Oberkörper-Plan aus Bastis Whoop-Screenshots
 function seedPlan() {
@@ -71,10 +76,10 @@ function idbGet() {
     r.onerror = () => reject(r.error);
   });
 }
-function idbPut(val) {
+function idbPut(val, key = KEY) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(val, KEY);
+    tx.objectStore(STORE).put(val, key);
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
@@ -92,7 +97,16 @@ export async function load() {
   if (!data) {
     try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch { data = null; }
   }
+  // Schnappschuss vor einem Update: alter Stand bleibt im Gerät, wiederherstellbar unter Profil → Daten
+  if (data && (data.appv || 0) < APPV) {
+    try {
+      const snap = { at: Date.now(), from: data.appv || 10, state: JSON.parse(JSON.stringify(data)) };
+      if (db) await idbPut(snap, 'snap-v' + (data.appv || 10));
+      else localStorage.setItem('reps-snap-v' + (data.appv || 10), JSON.stringify(snap));
+    } catch (e) { console.warn('Schnappschuss fehlgeschlagen', e); }
+  }
   Object.assign(state, migrate(data || defaults()));
+  state.appv = APPV;
   // Dauerhaften Speicher anfragen, damit iOS/Browser nichts löscht
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { /* egal */ }
 }
@@ -103,6 +117,7 @@ function migrate(s) {
   s.settings = { ...d.settings, ...s.settings, foodGoals: { ...d.settings.foodGoals, ...(s.settings || {}).foodGoals } };
   s.food = { ...d.food, ...s.food };
   s.profile = { ...d.profile, ...s.profile };
+  s.game = s.game || {};
   return s;
 }
 
@@ -126,11 +141,13 @@ window.addEventListener('pagehide', () => save(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
 
 // ---------- Backup ----------
-export async function exportBackup() {
+// wrap: optional async (text) => verschlüsselter Text (dann landet „verschluesselt“ im Dateinamen)
+export async function exportBackup(wrap = null) {
   const photos = {};
   for (const p of state.photos || []) { const d = await getPhoto(p.id); if (d) photos[p.id] = d; }
-  const data = JSON.stringify({ app: 'REPS', exported: new Date().toISOString(), state, photos });
-  const name = `reps-backup-${todayKey()}.json`;
+  let data = JSON.stringify({ app: 'REPS', exported: new Date().toISOString(), state, photos });
+  if (wrap) data = await wrap(data);
+  const name = `reps-backup-${todayKey()}${wrap ? '-verschluesselt' : ''}.json`;
   const file = new File([data], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: 'REPS Backup' }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'abort'; }
@@ -143,9 +160,14 @@ export async function exportBackup() {
   return 'downloaded';
 }
 
-export async function importBackup(file) {
+// unwrap: async (obj) => entschlüsseltes Objekt, wird nur bei verschlüsselten Dateien gerufen
+export async function importBackup(file, unwrap = null) {
   const txt = await file.text();
-  const obj = JSON.parse(txt);
+  let obj = JSON.parse(txt);
+  if (obj && obj.enc) {
+    if (!unwrap) throw new Error('Backup ist verschlüsselt');
+    obj = JSON.parse(await unwrap(obj));
+  }
   const s = obj.state || obj;
   if (!s || !Array.isArray(s.workouts) || !Array.isArray(s.plans)) throw new Error('Keine gültige REPS-Backup-Datei');
   for (const k of Object.keys(state)) delete state[k];
@@ -157,6 +179,33 @@ export async function importBackup(file) {
 export async function resetAll() {
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, defaults());
+  await save(true);
+}
+
+// ---------- Schnappschüsse ----------
+export async function listSnapshots() {
+  const out = [];
+  if (db) {
+    const keys = await new Promise((resolve) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const r = tx.objectStore(STORE).getAllKeys();
+      r.onsuccess = () => resolve(r.result || []); r.onerror = () => resolve([]);
+    });
+    for (const k of keys.filter((k) => String(k).startsWith('snap-'))) {
+      const v = await new Promise((resolve) => { const tx = db.transaction(STORE, 'readonly'); const r = tx.objectStore(STORE).get(k); r.onsuccess = () => resolve(r.result); r.onerror = () => resolve(null); });
+      if (v) out.push({ key: k, at: v.at, n: (v.state.workouts || []).filter((w) => !w.baseline).length, state: v.state });
+    }
+  } else {
+    for (const k of Object.keys(localStorage).filter((k) => k.startsWith('reps-snap-'))) {
+      try { const v = JSON.parse(localStorage.getItem(k)); out.push({ key: k, at: v.at, n: (v.state.workouts || []).filter((w) => !w.baseline).length, state: v.state }); } catch { /* kaputt */ }
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+export async function restoreSnapshot(snap) {
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, migrate(JSON.parse(JSON.stringify(snap.state))));
+  state.appv = APPV;
   await save(true);
 }
 

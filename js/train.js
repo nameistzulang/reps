@@ -6,6 +6,12 @@ import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDate, fmtDur
 import { thumb, pickExercises, editCfg } from './exlib.js';
 import { go, CHEV, countUp } from './app.js';
 import { springPop, bump, celebrate } from './fx.js';
+import { playerCard, bindPlayer, questsCard, floatXP, ICO } from './rewards.js';
+import { duelCard } from './friends.js';
+import { mod } from './privacy.js';
+import { game, preview, beatsGhost, XP, dayFood } from './game.js';
+import { bodySVG } from './body.js';
+import { bestE1rm, setLoad, bwFactor } from './data.js';
 
 const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -19,6 +25,7 @@ const I = {
   play: '<svg viewBox="0 0 24 24"><path class="play" d="M8 5.5v13l11-6.5z"/></svg>',
 };
 const DAY = 864e5;
+const todayKeyOf = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtW = (v) => (v == null ? '–' : String(Math.round(v * 100) / 100).replace('.', ','));
 
 // ================= Startseite =================
@@ -30,12 +37,6 @@ export function home(el) {
   const ws = weekStart(now);
   const thisWeek = W.filter((w) => w.start >= ws);
   const setsWeek = thisWeek.reduce((a, w) => a + w.items.reduce((b, it) => b + it.sets.filter((s) => s.done && !s.warm).length, 0), 0);
-  let streak = 0;
-  for (let k = 0; k < 520; k++) {
-    const a = ws - k * 7 * DAY;
-    if (W.some((w) => w.start >= a && w.start < a + 7 * DAY)) streak++;
-    else if (k > 0) break;
-  }
   const todayIdx = (new Date(now).getDay() + 6) % 7;
   const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d, i) => {
     const a = ws + i * DAY;
@@ -50,6 +51,7 @@ export function home(el) {
   el.innerHTML = html`
     <h1>Training</h1>
     <p class="page-sub">${nm ? `Hey ${nm}. ` : ''}${dateStr}</p>
+    ${mod('game') ? playerCard(game()) : ''}
     ${next ? html`<div class="hero beam">
       <div class="k">${W.length ? 'Als Nächstes dran' : 'Bereit für dein erstes Training'}</div>
       <div class="t">${next.name}</div>
@@ -58,12 +60,14 @@ export function home(el) {
       <button class="btn primary metal shimmer block" data-start="${next.id}">${raw(I.play)} Training starten</button>
     </div>` : html`<div class="hero"><div class="t">Leg los</div><div class="s">Erstell deinen ersten Plan, dann geht's los.</div><button class="btn primary block" id="new-plan2">Plan erstellen</button></div>`}
 
-    <h2>Diese Woche</h2>
+    ${mod('game') ? questsCard() : ''}
+    ${mod('game') ? duelCard() : ''}
+    <h2>Diese Woche <span class="act">Ziel: ${game().target} Trainings</span></h2>
     <div class="week">${days.map((d) => html`<div class="${d.done ? 'done' : ''} ${d.today ? 'today' : ''}">${d.d}<i></i></div>`)}</div>
     <div class="inline-stats">
       <div><b data-count="${thisWeek.length}">${thisWeek.length}</b><span>Trainings</span></div>
       <div><b data-count="${setsWeek}">${setsWeek}</b><span>Arbeitssätze</span></div>
-      <div><b data-count="${streak}">${streak}</b><span>Wochen am Stück</span></div>
+      <div><b data-count="${game().streak}">${game().streak}</b><span>Wochen im Rhythmus</span></div>
     </div>
 
     <h2>Pläne <button class="act" id="new-plan">Neuer Plan</button></h2>
@@ -85,6 +89,9 @@ export function home(el) {
   $$('[data-edit]').forEach((b) => b.onclick = () => go('/plan/' + b.dataset.edit));
   $$('[data-hist]').forEach((b) => b.onclick = () => go('/history/' + b.dataset.hist));
   const ah = $('#all-hist'); if (ah) ah.onclick = () => go('/history');
+  bindPlayer(el, go);
+  const fo = $('#fr-open'); if (fo) fo.onclick = () => go('/friends');
+  $$('.board [data-fr]').forEach((r) => r.onclick = () => go('/friends'));
 }
 
 const histRow = (w) => {
@@ -221,6 +228,10 @@ function exBlock(it, i) {
   const other = !li || !li.wname || li.wname === state.active.name ? '' : li.wname === 'Startwerte' ? ' (dein Startwert)' : ` in ${li.wname}`;
   const tipIcon = sug && (sug.kind === 'up' ? I.up : sug.kind === 'down' ? I.dn : I.eq);
   let no = 0;
+  // Ghost: der nächste offene Satz tritt gegen denselben Satz vom letzten Mal an
+  const gj = it.sets.findIndex((x) => !x.done && !x.warm && x.prev && x.prev.r);
+  const gp = gj >= 0 ? it.sets[gj].prev : null;
+  const ghostTxt = gp ? (bwFactor(e) && !gp.w ? `${gp.r} Wdh.` : `${fmtW(gp.w)} kg × ${gp.r}`) : '';
   return html`<section class="exb ${allDone ? 'done' : ''}" data-i="${i}">
     <div class="exb-h">${raw(thumb(e, { anim: true }))}
       <div class="meta" data-info="${i}"><div class="name">${e.n}</div>
@@ -231,11 +242,11 @@ function exBlock(it, i) {
     <div class="sets">${it.sets.map((s, j) => {
       if (!s.warm) no++;
       return html`<div class="srow ${s.done ? 'done' : ''}" data-s="${j}">
-        <button class="no ${s.warm ? 'w' : ''}" data-warm="${j}" aria-label="Aufwärmsatz umschalten">${s.warm ? 'W' : no}</button>
+        <button class="no ${s.warm ? 'w' : ''} ${s.done && s.gw ? 'gw' : ''}" data-warm="${j}" aria-label="Aufwärmsatz umschalten">${s.warm ? 'W' : no}</button>
         <button class="val ${s.w == null ? 'empty' : ''}" data-f="w" data-j="${j}"><b>${fmtW(s.w)}</b><small>kg</small></button>
         <span class="x">×</span>
         <button class="val ${s.r == null ? 'empty' : ''}" data-f="r" data-j="${j}"><b>${s.r ?? '–'}</b><small>Wdh.</small></button>
-        <button class="ok" data-ok="${j}" aria-label="Satz abhaken">${raw(I.check)}</button></div>`;
+        <button class="ok" data-ok="${j}" aria-label="Satz abhaken">${raw(I.check)}</button></div>${j === gj ? html`<div class="ghost-line">${raw(ICO.ghost)}<span>Dein Ghost: <b>${ghostTxt}</b></span></div>` : ''}`;
     })}</div>
     <div class="exb-actions"><button class="btn" data-add="${i}">${raw(I.plus)} Satz</button>${it.sets.length > 1 ? html`<button class="btn" data-rm="${i}">Satz entfernen</button>` : ''}</div>
   </section>`;
@@ -294,13 +305,25 @@ function bindWorkout(el) {
 
 function toggleSet(i, j, fromKeypad = false) {
   const it = state.active.items[i], s = it.sets[j];
-  if (s.done) { s.done = false; save(); rerCard(i); updateProgress(); return; }
+  if (s.done) { s.done = false; s.gw = false; save(); rerCard(i); updateProgress(); return; }
   if (!s.r) { toast('Wiederholungen eintragen'); openKeypad(i, j, 'r'); return; }
   if (s.w == null) s.w = 0;
   s.done = true;
+  const e = getEx(it.exId), bw = state.active.bw;
+  s.gw = !s.warm && beatsGhost(e, s, s.prev, bw);
+  // Live-Rekord: geschätztes Maximum über allem, was es je gab (einmal pro Übung)
+  let pr = false;
+  if (!s.warm) {
+    const cur = e1rm(setLoad(e, s.w, bw), s.r);
+    const allBest = sessionsFor(it.exId).reduce((m, x) => Math.max(m, bestE1rm(x, e)), 0);
+    if (allBest && cur > allBest + 0.01 && cur > (it.prBest || 0)) { pr = !it.prBest; it.prBest = cur; }
+  }
   save();
   rerCard(i, j);
   updateProgress();
+  const row = cardEl(i) && cardEl(i).querySelector(`.srow[data-s="${j}"]`);
+  if (pr) { floatXP(row, mod('game') ? `Rekord! +${XP.pr} XP` : 'Neuer Rekord!'); try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch { /* egal */ } }
+  else if (s.gw) floatXP(row, mod('game') ? `+${XP.ghost} XP Ghost geschlagen` : 'Ghost geschlagen');
   const cfg = exCfg(it.exId);
   const restSec = s.warm ? Math.min(60, cfg.rest) : cfg.rest;
   const remaining = state.active.items.some((x) => x.sets.some((y) => !y.done));
@@ -465,19 +488,47 @@ function finishScreen() {
   const plan = a.planId && state.plans.find((p) => p.id === a.planId);
   const changed = plan && (plan.items.map((x) => x.exId + ':' + x.sets).join() !== a.items.map((x) => x.exId + ':' + x.sets.length).join());
   const mins = Math.max(1, Math.round((w0.end - w0.start) / 60000));
+  // XP-Vorschau: so stünde alles da, wenn das Training gespeichert ist
+  const { before, after } = preview(w0);
+  const bx = after.byW[w0.id] || { workout: 0, sets: 0, prs: [], ghosts: 0, ghostTot: 0, nSets: 0, xp: 0, musc: {} };
+  const gained = Math.max(0, after.xp - before.xp);
+  const dk = bx.day;
+  const comboNow = ((after.day[dk] || {}).combo || 0) - ((before.day[dk] || {}).combo || 0);
+  const f = dayFood(dk);
+  const rows = [['Training abgeschlossen', bx.workout]];
+  rows.push([`${bx.nSets} Arbeitssätze`, bx.sets]);
+  if (bx.prs.length) rows.push([`${bx.prs.length} ${bx.prs.length === 1 ? 'neuer Rekord' : 'neue Rekorde'}`, bx.prs.length * XP.pr, 1]);
+  if (bx.ghostTot) rows.push([`${bx.ghosts} von ${bx.ghostTot} Sätzen stärker als dein Ghost`, bx.ghosts * XP.ghost, bx.ghosts ? 1 : 0]);
+  if (comboNow > 0) rows.push(['Combo ×1,5: Protein-Ziel heute geschafft', comboNow, 1]);
+  const dq = after.parts.xpQuests - before.parts.xpQuests; if (dq > 0) rows.push(['Wochen-Quest geschafft', dq, 1]);
+  const dw = after.parts.xpWeeks - before.parts.xpWeeks; if (dw > 0) rows.push([`Wochenziel erreicht (${after.target} Trainings)`, dw, 1]);
+  const dr = after.parts.xpRanks - before.parts.xpRanks; if (dr > 0) rows.push(['Rang-Aufstieg', dr, 1]);
+  const da = after.parts.xpAch - before.parts.xpAch; if (da > 0) rows.push(['Erfolg freigeschaltet', da, 1]);
+  const tease = comboNow <= 0 && dk === todayKeyOf(Date.now()) ? Math.round(bx.xp * XP.comboMul) : 0;
+  const pNeed = Math.max(1, Math.ceil(f.pGoal * 0.95 - f.p));
+  // Trainierte Muskeln (Haupt- und Nebenmuskeln)
+  const mcol = {};
+  for (const it of w0.items) { const e = getEx(it.exId); for (const m of e.s || []) mcol[m] ||= 'ok'; for (const m of e.p) mcol[m] = 'strong'; }
+  const lvUp = after.L > before.L;
   const s = sheet(html`<div class="finish">
     <div class="title">Stark.</div>
     <div class="sub">${a.name}, ${fmtDate(a.start)}</div>
-    <div class="stats" style="text-align:left">
+    ${mod('game') ? html`<div class="fin-xp"><div class="big">+<span data-count="${gained}">${gained}</span><small> XP</small></div>
+      <div class="lvl"><b>Lv ${lvUp ? after.L : before.L}</b><div class="xpbar"><i id="fx-bar" style="width:${(lvUp ? 0 : before.frac * 100).toFixed(1)}%"></i></div><b>${lvUp ? 'Level up!' : (after.L + 1)}</b></div></div>
+    <div class="xp-rows">${rows.map(([l, v, hot], k) => html`<div class="${hot ? 'hot' : ''}" style="animation-delay:${0.25 + k * 0.12}s"><span>${l}</span><b>+${v}</b></div>`)}
+      ${tease && mod('food') ? html`<div class="tease" style="animation-delay:${0.25 + rows.length * 0.12}s"><span>Noch ${pNeed} g Protein heute, dann zählt dieses Training 1,5-fach.</span><b>+${tease} Combo</b></div>` : ''}</div>` : ''}
+    <div class="stats" style="text-align:left;margin-bottom:12px">
       <div><b data-count="${mins}">${mins}</b><span>${mins === 1 ? 'Minute' : 'Minuten'}</span></div>
       <div><b data-count="${st.sets}">${st.sets}</b><span>Arbeitssätze</span></div>
       <div><b data-count="${Math.round(st.vol / 100) / 10}" data-dec="1">${fmt(st.vol / 1000, 1)}</b><span>Tonnen bewegt</span></div>
     </div>
+    <div class="fin-body vault"><div class="cap">Trainierte Muskeln</div>${raw(bodySVG(mcol))}</div>
     ${prs.length ? html`<h2 style="text-align:left">Neue Rekorde</h2>${prs.map((p) => html`<div class="pr"><div class="medal"></div><div class="grow"><b>${p.name}</b><div class="muted small">Geschätztes Maximum ${fmt(p.e1rm, 1)} kg, vorher ${fmt(p.prev, 1)} kg</div></div></div>`)}` : ''}
     ${loose ? html`<label class="card row gap mt" style="text-align:left"><input type="checkbox" id="keep-loose" checked style="width:22px;height:22px"><span class="small">${loose} ${loose === 1 ? 'Satz ist' : 'Sätze sind'} eingetragen, aber nicht abgehakt. Trotzdem speichern</span></label>` : ''}
     ${changed ? html`<label class="card row gap" style="text-align:left"><input type="checkbox" id="upd-plan" style="width:22px;height:22px"><span class="small">Geänderte Übungen und Satzzahl in den Plan „${plan.name}“ übernehmen</span></label>` : ''}
     <button class="btn primary block mt" id="save-w">Training speichern</button>
     <button class="btn ghost block" data-close>Weiter trainieren</button></div>`, { full: true });
+  setTimeout(() => { const b = $('#fx-bar', s); if (b) b.style.width = (after.frac * 100).toFixed(1) + '%'; }, 450);
   setTimeout(() => { $$('[data-count]', s).forEach(countUp); celebrate(prs.length > 0); }, 300);
   const kl = $('#keep-loose', s); if (kl) kl.onchange = () => { keepLoose = kl.checked; };
   $('#save-w', s).onclick = () => {

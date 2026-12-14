@@ -6,8 +6,10 @@ import { bodySVG, legsSVG, MINI_BOX } from './body.js';
 import { $, $$, html, raw, sheet, toast, fmt, fmtDate, lineChart, uid, todayKey, keyToDate, fileToDataURL, confirmSheet } from './util.js';
 import { thumb } from './exlib.js';
 import { askBodyweight, go } from './app.js';
+import { ranksView, emblem } from './rewards.js';
+import { game } from './game.js';
 
-let mode = 'strength';
+let mode = 'ranks';
 const COLORS = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)', strong: 'var(--strong)', hl: 'var(--ok)' };
 export const BODY_GROUPS = [
   ['Brust', ['chest']], ['Schultern', ['shoulders']], ['Rücken', ['lats', 'midback', 'traps', 'lowerback']],
@@ -23,6 +25,7 @@ function colorsFor(ms, vs) {
 }
 
 export function render(el) {
+  try { const pm = sessionStorage.getItem('reps-prog-mode'); if (pm) { mode = pm; sessionStorage.removeItem('reps-prog-mode'); } } catch { /* egal */ }
   const bw = currentBW();
   const ms = muscleStrength();
   const vs = weeklySets(4);
@@ -51,12 +54,14 @@ export function render(el) {
 
   el.innerHTML = html`
     <h1>Fortschritt</h1>
-    <p class="page-sub">${mode === 'strength' ? 'Welche Muskeln im Vergleich hinterherhängen' : 'Wie viel du jeden Muskel trainierst'}</p>
+    <p class="page-sub">${mode === 'ranks' ? 'Wie stark jeder Muskel ist, relativ zu deinem Körpergewicht' : mode === 'strength' ? 'Welche Muskeln im Vergleich hinterherhängen' : 'Wie viel du jeden Muskel trainierst'}</p>
     ${bw ? '' : html`<div class="card"><b>Körpergewicht fehlt</b><p class="muted small">Die Kraft-Balance vergleicht deine Gewichte mit deinem Körpergewicht.</p><button class="btn primary small mt" id="bw-now">Gewicht eintragen</button></div>`}
     <div class="seg" id="mode">
-      <button data-m="strength" class="${mode === 'strength' ? 'on' : ''}">Kraft-Balance</button>
-      <button data-m="volume" class="${mode === 'volume' ? 'on' : ''}">Trainingsvolumen</button>
+      <button data-m="ranks" class="${mode === 'ranks' ? 'on' : ''}">Ränge</button>
+      <button data-m="strength" class="${mode === 'strength' ? 'on' : ''}">Balance</button>
+      <button data-m="volume" class="${mode === 'volume' ? 'on' : ''}">Volumen</button>
     </div>
+    ${mode === 'ranks' ? html`<div class="mt">${ranksView(game())}</div>` : html`
     <div class="card mt body-card">
       ${raw(bodySVG(colors))}
       <div class="legs-wrap">${raw(legsSVG(colors))}
@@ -83,6 +88,7 @@ export function render(el) {
     ${hasStrength && mode === 'strength' && !lagging.length ? html`<div class="insight"><span class="dot" style="background:var(--ok)"></span><span>Alles im grünen Bereich – deine Muskeln sind ausgeglichen. 👌</span></div>` : ''}
 
     ${mode === 'strength' && hasStrength ? html`<h2>Vergleiche</h2><div class="card">${balancePairs(ms).map(pairHtml)}</div>` : ''}
+    `}
 
     <h2>Übungen</h2>
     <div class="card">
@@ -100,7 +106,8 @@ export function render(el) {
 
   $$('#mode button').forEach((b) => b.onclick = () => { mode = b.dataset.m; render(el); });
   const bwb = $('#bw-now'); if (bwb) bwb.onclick = () => askBodyweight(() => render(el));
-  el.querySelector('.body-card').addEventListener('click', (ev) => { const p = ev.target.closest('[data-m]'); if (p) muscleSheet([p.dataset.m], MUSCLES[p.dataset.m], ms, vs); });
+  el.querySelector('.body-card')?.addEventListener('click', (ev) => { const p = ev.target.closest('[data-m]'); if (p) muscleSheet([p.dataset.m], MUSCLES[p.dataset.m], ms, vs); });
+  $$('[data-rank]', el).forEach((t) => t.onclick = () => muscleSheet([t.dataset.rank], MUSCLES[t.dataset.rank], ms, vs));
   $$('.group-tile').forEach((t) => t.onclick = () => { const g = groupInfo[+t.dataset.g]; muscleSheet(g.keys, g.name, ms, vs); });
   $$('.insight[data-m]').forEach((t) => t.onclick = () => muscleSheet([t.dataset.m], MUSCLES[t.dataset.m], ms, vs));
   const sel = $('#ex-sel');

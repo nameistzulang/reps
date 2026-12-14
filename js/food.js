@@ -2,6 +2,11 @@
 import { state, save, currentBW, setBW } from './store.js';
 import { CHEV } from './app.js';
 import { $, $$, html, raw, esc, toast, sheet, confirmSheet, num, fmt, uid, todayKey, addDays, fmtDayKey, debounce } from './util.js';
+import { ideas, ideaCard, recipeSheet, allIdeasSheet, FILTERS, MEALS_DB } from './meals.js';
+import { game, XP } from './game.js';
+import { mod } from './privacy.js';
+
+let ideaF = 'fit';
 
 const MEALS = [['b', 'Frühstück'], ['l', 'Mittagessen'], ['d', 'Abendessen'], ['s', 'Snacks']];
 let day = todayKey();
@@ -49,6 +54,10 @@ export function render(el) {
       : html`<div class="hero beam calc-hero"><div class="k">Noch kein persönliches Ziel</div><div class="t" style="font-size:26px">Wie viel darfst du essen?</div>
         <div class="s">Gewicht, Größe und Ziel eingeben, REPS rechnet deinen Kalorienbedarf aus.</div>
         <button class="btn primary metal shimmer block" id="calc-open">Kalorienbedarf berechnen</button></div>`}
+    ${comboBanner(tot, g)}
+    <h2 style="margin-top:22px">Ideen für heute <button class="act" id="ideas-all">Alle</button></h2>
+    <div class="idea-chips" id="idea-f">${FILTERS.slice(0, 6).map(([k, n]) => html`<button class="chip ${k === ideaF ? 'on' : ''}" data-f="${k}">${n}</button>`)}</div>
+    <div class="ideas" id="ideas">${ideas(ideaF, { kcal: g.kcal - tot.kcal, p: g.p - tot.p }).slice(0, 8).map(ideaCard)}</div>
     ${MEALS.map(([k, name]) => {
       const items = log.filter((e) => e.meal === k);
       const t = sumVals(items);
@@ -64,10 +73,32 @@ export function render(el) {
   $('#goals').onclick = () => goalsSheet(() => render(el));
   $('#calc-open').onclick = () => calorieCalc(() => render(el));
   $$('[data-add]').forEach((b) => b.onclick = () => addSheet(b.dataset.add, () => render(el)));
+  const left = { kcal: g.kcal - tot.kcal, p: g.p - tot.p };
+  const bindIdeas = () => $$('#ideas [data-idea]').forEach((c) => c.onclick = () => recipeSheet(MEALS_DB.find((m) => m.id === c.dataset.idea), day, () => render(el)));
+  $$('#idea-f .chip').forEach((c) => c.onclick = () => {
+    ideaF = c.dataset.f; $$('#idea-f .chip').forEach((x) => x.classList.toggle('on', x === c));
+    const box = $('#ideas'); box.innerHTML = String(html`${ideas(ideaF, left).slice(0, 8).map(ideaCard)}`); box.scrollLeft = 0; bindIdeas();
+  });
+  bindIdeas();
+  $('#ideas-all').onclick = () => allIdeasSheet(left, day, () => render(el));
   $$('[data-e]').forEach((r) => r.onclick = () => {
     const e = (state.food.log[day] || []).find((x) => x.id === r.dataset.e);
     if (e) amountSheet(e, { edit: true, meal: e.meal, after: () => render(el) });
   });
+}
+
+// Combo: Training + Protein-Ziel am selben Tag = ×1,5 XP auf das Training
+function comboBanner(tot, g) {
+  if (day !== todayKey() || !mod('game') || !mod('train')) return '';
+  const G = game();
+  const d = G.day[day] || {};
+  const trained = (d.train || 0) > 0;
+  const hit = (state.food.log[day] || []).length > 0 && tot.p >= g.p * 0.95;
+  const need = Math.max(1, Math.ceil(g.p * 0.95 - tot.p));
+  if (trained && hit) return html`<div class="combo-banner on"><div class="x">×1,5</div><div><b>Combo geschafft.</b> Training und Protein-Ziel heute: +${Math.round(d.combo || d.xp * XP.comboMul)} XP extra.</div></div>`;
+  if (trained) return html`<div class="combo-banner"><div class="x">×1,5</div><div><b>Noch ${need} g Protein bis zur Combo.</b> Dein Training von heute zählt dann 1,5-fach: +${Math.round(d.xp * XP.comboMul)} XP.</div></div>`;
+  if (hit) return html`<div class="combo-banner"><div class="x">×1,5</div><div><b>Protein-Ziel erreicht.</b> Wenn du heute noch trainierst, zählt das Training 1,5-fach.</div></div>`;
+  return '';
 }
 
 function macroBar(label, v, goal, unit, color) {

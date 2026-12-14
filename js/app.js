@@ -9,6 +9,10 @@ import { calorieCalc } from './food.js';
 import { needsOnboarding, startOnboarding } from './onboarding.js';
 import { slideTo, blurIn, ticker } from './fx.js';
 import { initTheme, setTheme, THEMES, initLsd, toggleLsd } from './theme.js';
+import { initGame } from './game.js';
+import { rewardsPage, maybeCelebrate } from './rewards.js';
+import { friendsPage } from './friends.js';
+import { encrypt, decrypt, askPassword, initLock, lockOn, setPinSheet, clearPin, snapshotsSheet, MODS, mod, applyMods } from './privacy.js';
 
 const view = $('#view');
 const CHEV = '<svg class="chev" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5"/></svg>';
@@ -25,13 +29,18 @@ const routes = [
   [/^\/progress$/, progress.render],
   [/^\/food$/, food.render],
   [/^\/more$/, more],
+  [/^\/rewards$/, (el) => rewardsPage(el, go)],
+  [/^\/friends$/, (el) => friendsPage(el, go)],
 ];
 
 export function go(path) { location.hash = '#' + path; }
 
 let lastPath = null;
+const MOD_OF = { train: 'train', plan: 'train', workout: 'train', history: 'train', ex: 'train', progress: 'train', food: 'food', rewards: 'game', friends: 'game' };
 function render() {
-  const path = location.hash.slice(1) || '/train';
+  let path = location.hash.slice(1) || (mod('train') ? '/train' : '/food');
+  const mk = MOD_OF[path.split('/')[1]];
+  if (mk && !mod(mk)) { path = mod('train') ? '/train' : mod('food') ? '/food' : '/more'; history.replaceState(null, '', '#' + path); }
   const same = lastPath === path;
   const scroll = same ? window.scrollY : 0;
   $$('.sheet-wrap').forEach((w) => (w.close ? w.close() : w.remove()));
@@ -43,12 +52,13 @@ function render() {
     if (!m) continue;
     document.body.classList.toggle('in-workout', path === '/workout');
     const tab = path.split('/')[1];
-    setTab({ plan: 'train', workout: 'train', history: 'train' }[tab] || tab);
+    setTab({ plan: 'train', workout: 'train', history: 'train', rewards: 'train', friends: 'train' }[tab] || tab);
     view.innerHTML = '';
     fn(view, ...m.slice(1).map(decodeURIComponent));
     updateActiveBar(path);
     window.scrollTo(0, scroll);
     if (!same) enter(view);
+    if (path !== '/workout' && mod('game')) setTimeout(() => maybeCelebrate(go), 650);
     return;
   }
   go('/train');
@@ -125,10 +135,22 @@ function more(el) {
       <div class="seg" id="sex-seg"><button data-v="m" class="${s.sex === 'm' ? 'on' : ''}">Männlich</button><button data-v="w" class="${s.sex === 'w' ? 'on' : ''}">Weiblich</button></div>
     </div>
 
+    <h2>Module</h2>
+    <div class="group">${MODS.map(([k, n, d]) => html`<label class="li"><div class="meta"><div class="name">${n}</div><div class="sub">${d}</div></div><input type="checkbox" class="switch" data-mod="${k}" ${mod(k) ? 'checked' : ''}></label>`)}</div>
+    <p class="dim small" style="margin:0 4px">Nutz nur, was du brauchst. Ausgeschaltetes verschwindet, deine Daten bleiben.</p>
+
+    <h2>Privatsphäre</h2>
+    <div class="card privacy"><b>Deine Daten gehören dir.</b>
+      <p class="muted small" style="margin:6px 0 0;line-height:1.5">Kein Konto, keine Cloud, kein Tracking. Alles liegt nur auf diesem iPhone. Ins Internet gehen nur Suchbegriffe und Barcodes an Open Food Facts. Freunde sehen nur, was in deinem Code steht.</p></div>
+    <div class="group">
+      <label class="li"><div class="meta"><div class="name">App-Sperre mit PIN</div><div class="sub">Schützt Fotos, Gewicht und Ernährung vor neugierigen Blicken</div></div><input type="checkbox" class="switch" id="pin-sw" ${lockOn() ? 'checked' : ''}></label>
+    </div>
+
     <h2>Daten</h2>
     <div class="group">
-      <div class="li" id="bk-exp"><div class="meta"><div class="name">Backup exportieren</div><div class="sub">Am besten in iCloud Drive sichern</div></div>${raw(CHEV)}</div>
+      <div class="li" id="bk-exp"><div class="meta"><div class="name">Backup exportieren</div><div class="sub">Optional mit Passwort verschlüsselt, z. B. für iCloud Drive</div></div>${raw(CHEV)}</div>
       <label class="li"><div class="meta"><div class="name">Backup importieren</div><div class="sub">Ersetzt die Daten auf diesem iPhone</div></div>${raw(CHEV)}<input type="file" accept="application/json,.json" id="bk-imp" hidden></label>
+      <div class="li" id="bk-snap"><div class="meta"><div class="name">Frühere Stände</div><div class="sub">Automatische Kopien vor Updates</div></div>${raw(CHEV)}</div>
     </div>
     <p class="dim small" style="margin:0 4px">${state.workouts.filter((w) => !w.baseline).length} Trainings, ${state.plans.length} Pläne und ${Object.keys(state.food.log).length} Tage Ernährung liegen nur auf diesem Gerät.</p>
 
@@ -153,7 +175,7 @@ function more(el) {
       autoTaps = autoTaps.filter((x) => now - x < 2500); autoTaps.push(now);
       if (autoTaps.length >= 5) {
         autoTaps = [];
-        s.lsd = toggleLsd(ev); save();
+        s.lsd = toggleLsd(ev); state.game.lsdFound = true; save();
         toast(s.lsd ? 'LSD-Modus an 🌈' : 'Willkommen zurück in der Realität');
         $('#theme-hint').textContent = s.lsd ? 'LSD-Modus läuft. 5× schnell auf Auto tippen zum Beenden.' : 'Auto folgt der Einstellung deines iPhones.';
         return;
@@ -164,15 +186,40 @@ function more(el) {
     setTheme(s.theme, ev, () => $$('#theme-seg button').forEach((x) => x.classList.toggle('on', x === b)));
   });
   $$('#sex-seg button').forEach((b) => b.onclick = () => { s.sex = b.dataset.v; save(); $$('#sex-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
-  $('#bk-exp').onclick = async () => { const r = await exportBackup(); if (r === 'downloaded') toast('Backup heruntergeladen'); };
+  $('#bk-exp').onclick = () => {
+    const sh = sheet(html`<div class="pad"><h3>Backup exportieren</h3><p class="muted small">Enthält alles: Trainings, Pläne, Ernährung, Gewicht und Fotos.</p>
+      <button class="btn primary block mt" id="bx-enc">Mit Passwort verschlüsseln</button>
+      <button class="btn block mt" id="bx-plain">Ohne Verschlüsselung</button>
+      <p class="dim tiny mt">Verschlüsselt mit AES-256. Ohne Passwort kann niemand die Datei öffnen, auch wir nicht. Passwort gut merken.</p></div>`);
+    const run = async (wrap) => { sh.close(); try { const r = await exportBackup(wrap); if (r === 'downloaded') toast('Backup heruntergeladen'); } catch (e) { toast('Export fehlgeschlagen', 3000); } };
+    $('#bx-plain', sh).onclick = () => run(null);
+    $('#bx-enc', sh).onclick = async () => {
+      sh.close();
+      const pw = await askPassword('Passwort für das Backup', { confirm: true, hint: 'Mindestens 6 Zeichen. Ohne dieses Passwort lässt sich das Backup nicht wiederherstellen.' });
+      if (!pw) return;
+      toast('Verschlüssle …');
+      run(async (text) => JSON.stringify(await encrypt(text, pw)));
+    };
+  };
+  $('#bk-snap').onclick = () => snapshotsSheet(() => { initGame(); initTheme(state.settings.theme); initLsd(state.settings.lsd); applyMods(); render(); });
+  $$('[data-mod]').forEach((c) => c.onchange = () => {
+    const m = { ...(state.settings.mod || {}) };
+    m[c.dataset.mod] = c.checked;
+    if (m.train === false && m.food === false) { c.checked = true; toast('Training oder Ernährung muss an bleiben'); return; }
+    state.settings.mod = m; save(); applyMods(); setTab('more');
+  });
+  $('#pin-sw').onchange = (e) => {
+    if (e.target.checked) { e.target.checked = false; setPinSheet(() => more(el)); }
+    else { confirmSheet('App-Sperre ausschalten?', '', 'Ausschalten').then((ok) => { if (ok) { clearPin(); toast('App-Sperre aus'); } more(el); }); }
+  };
   $('#bk-imp').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     if (!(await confirmSheet('Backup importieren?', 'Die Daten auf diesem iPhone werden durch das Backup ersetzt.', 'Importieren'))) return;
-    try { await importBackup(f); await loadExercises(); initTheme(state.settings.theme); initLsd(state.settings.lsd); toast('Backup importiert'); render(); } catch (err) { toast(err.message, 3500); }
+    try { await importBackup(f, async (obj) => { const pw = await askPassword('Backup-Passwort', { hint: 'Dieses Backup ist verschlüsselt.' }); if (!pw) throw new Error('Abgebrochen'); return decrypt(obj, pw); }); await loadExercises(); initGame(); initTheme(state.settings.theme); initLsd(state.settings.lsd); toast('Backup importiert'); render(); } catch (err) { toast(err.message, 3500); }
   };
   $('#reset').onclick = async () => {
     if (!(await confirmSheet('Alle Daten löschen?', 'Trainings, Pläne, Ernährung und Gewicht werden gelöscht. Exportier vorher ein Backup.', 'Alles löschen', true))) return;
-    await resetAll(); initTheme(state.settings.theme); initLsd(state.settings.lsd); toast('Daten gelöscht'); go('/train');
+    await resetAll(); initGame(); initTheme(state.settings.theme); initLsd(state.settings.lsd); toast('Daten gelöscht'); go('/train');
   };
 }
 
@@ -193,6 +240,9 @@ export function askBodyweight(after) {
 // ---------- Start ----------
 async function start() {
   await load();
+  initLock();
+  initGame();
+  applyMods();
   initTheme(state.settings.theme);
   initLsd(state.settings.lsd);
   await loadExercises();

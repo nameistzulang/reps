@@ -94,7 +94,7 @@ export function sessionsFor(exId, workouts = state.workouts) {
   }
   return out;
 }
-const nameKey = (id) => (getEx(id).n || id).toLowerCase().replace(/\s+/g, ' ').trim();
+export const nameKey = (id) => (getEx(id).n || id).toLowerCase().replace(/\s+/g, ' ').trim();
 
 // Letzter Stand einer Übung – egal aus welchem Plan
 export function lastInfo(exId) {
