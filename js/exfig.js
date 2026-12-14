@@ -360,7 +360,7 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
       setWorldQ(side + 'Foot', fq.multiply(rest[side + 'Foot'].wq));
     }
     // Arme
-    const chestP = B.Spine2.getWorldPosition(V());
+    const chestP = B.Spine2.getWorldPosition(V()), gripAx = {};
     for (const [s, side, key] of [[1, 'Left', 'hl'], [-1, 'Right', 'hr']]) {
       const shp = B[side + 'Arm'].getWorldPosition(V());
       let target, grip = 0, pole = V(s * 0.45, -0.3, -1).normalize();
@@ -369,16 +369,27 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
       else if (A.bar === 'hips') { target = barPos.clone().add(V(s * 0.27, 0.0, 0.02)); grip = 1; pole = V(s * 0.8, -0.2, 0).normalize(); }
       else if (pose.db === 'goblet') { target = chestP.clone().add(V(s * 0.045, -0.02, 0.24).applyQuaternion(qwc)); grip = 1; pole = V(s * 0.6, -1, 0.1).applyQuaternion(qwc).normalize(); }
       else if (Array.isArray(h) && h[0] === 'run') { target = shp.clone().add(V(s * 0.05, -0.37, 0.04 + h[1] * 0.2).applyQuaternion(qwc)); grip = 0.8; pole = V(s * 0.25, -0.3, -1).applyQuaternion(qwc).normalize(); }
+      else if (Array.isArray(h) && h[0] === 'sh') { target = shp.clone().add(V(s * h[1], h[2], h[3])); grip = (pose.db || A.bar === 'hands') ? 1 : 0.6; const ea = pose.ea; if (ea) pole = V(s * ea[0], ea[1], ea[2]).normalize(); }
       else if (Array.isArray(h)) { target = V(...h); grip = pose.bar ? 1 : 0.15; const ep = pose['e' + side[0].toLowerCase()]; if (ep) pole = V(...ep).normalize(); }
       else { target = shp.clone().add(V(s * 0.035, -(L.up + L.fore - 0.02), 0.03)); grip = pose.db ? 1 : 0.25; }
       const r = ik(shp, target, L.up, L.fore, pole);
       const ant = pole.clone().negate();
       aim(side + 'Arm', r.b.clone().sub(shp), ant);
-      aim(side + 'ForeArm', r.c.clone().sub(r.b), ant);
+      let antF = ant;
+      if (ex.hinge) { // Unterarm dreht sich mit dem Ellenbogen-Scharnier mit (Curls, Rudern)
+        const u = r.b.clone().sub(shp).normalize(), f = r.c.clone().sub(r.b).normalize();
+        antF = ant.clone().addScaledVector(u, -ant.dot(u)).normalize().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(u, f));
+      }
+      const fdir = r.c.clone().sub(r.b).normalize();
+      antF = antF.clone().addScaledVector(fdir, -antF.dot(fdir)).normalize();
+      if (pose.sup) antF.applyAxisAngle(fdir, s * pose.sup * DEG); // Unterarm drehen: + = Handfläche nach vorn/oben, − = Obergriff
+      aim(side + 'ForeArm', fdir, antF);
+      gripAx[side] = antF.clone();
       fist(side, grip);
       out[side] = B[side + 'Hand'];
     }
     fig.updateMatrixWorld(true);
+    if (A.bar === 'hands') barPos = B.LeftHandMiddle1.getWorldPosition(V()).add(B.RightHandMiddle1.getWorldPosition(V())).multiplyScalar(0.5).add(V(0, -0.012, 0.0));
     // Geräte
     P.bar.visible = !!barPos; if (barPos) P.bar.position.copy(barPos);
     for (const [side, k] of [['Left', 'dbL'], ['Right', 'dbR']]) {
@@ -386,7 +397,7 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
       P[k].visible = !!show;
       if (show) {
         P[k].position.copy(B[side + 'HandMiddle1'].getWorldPosition(V()));
-        P[k].quaternion.copy(out[side].getWorldQuaternion(new THREE.Quaternion())).multiply(qFrom(0, 0, 90));
+        P[k].quaternion.setFromUnitVectors(V(0, 1, 0), gripAx[side]); // Griff quer durch die Faust
       }
     }
     P.db1.visible = pose.db === 'goblet';
@@ -413,21 +424,23 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
     const dir = V(...ex.cam.pos).sub(V(...ex.cam.look)).normalize();
     fit = { c, dir, pts };
   }
-  let drift = 0;
+  let drift = 0, view = { margin: 0.9, shift: 0 }, glowScale = 1;
   function camAt() {
     const dir = fit.dir.clone().applyAxisAngle(V(0, 1, 0), orbit + drift);
     const right = V().crossVectors(V(0, 1, 0), dir).normalize(), u = V().crossVectors(dir, right);
-    const tv = Math.tan((cam.fov / 2) * DEG) * 0.9, th = tv * cam.aspect;
+    const tv = Math.tan((cam.fov / 2) * DEG) * view.margin, th = tv * cam.aspect;
     let d = 0;
     for (const p of fit.pts) { const q = p.clone().sub(fit.c); const z = q.dot(dir); d = Math.max(d, z + Math.abs(q.dot(right)) / th, z + Math.abs(q.dot(u)) / tv); }
     cam.position.copy(fit.c).addScaledVector(dir, d);
-    cam.lookAt(fit.c);
+    const sh = u.clone().multiplyScalar(view.shift * 2 * d * Math.tan((cam.fov / 2) * DEG));
+    cam.position.add(sh);
+    cam.lookAt(fit.c.clone().add(sh));
   }
   function frame(t) {
     if (!ex) return;
     if (!fit) computeFit();
     const pose = posed(t);
-    surfMat.userData.uGlowK.value = 0.55 + 0.45 * pose._effort;
+    surfMat.userData.uGlowK.value = (0.55 + 0.45 * pose._effort) * glowScale;
     camAt();
     glowFloor.position.set(fit.c.x, 0.001, fit.c.z);
     renderer.render(scene, cam);
@@ -454,7 +467,9 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
   return {
-    setExercise, resize, seek: (t) => frame(t), setOrbit: (a) => { orbit = a; },
+    setExercise, resize, setOrbit: (a) => { orbit = a; },
+    L, setView(v) { Object.assign(view, v); fit = null; }, setGlow(k) { glowScale = k; },
+    seek: (t, sec) => { if (sec != null) { clock = sec; drift = 0.13 * Math.sin(sec * 0.22); } frame(t); },
     setAccent(c) { accentCol.set(c); surfMat.userData.uGlowCol.value.set(c); },
     play() { if (playing) return; playing = true; t0 = performance.now(); raf = requestAnimationFrame(loop); },
     stop() { playing = false; cancelAnimationFrame(raf); },

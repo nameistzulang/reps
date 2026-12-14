@@ -181,6 +181,50 @@ EXERCISES.slgb = {
   ],
 };
 
+// Bizeps-Curls mit Kurzhanteln: Ellenbogen bleiben am Körper, Unterarm schwingt im Bogen
+EXERCISES.curl = (() => {
+  const stand = { p: [0, S, 0.02], pr: [2, 0, 0], c: [-3, 0, 0], h: -4, fl: [0.12, A, 0.02, 0, 5], fr: [-0.12, A, 0.02, 0, -5], kl: [0.1, 0, 1], kr: [-0.1, 0, 1], db: 1, ea: [0.12, -1, -0.3], sup: 85 };
+  const hand = (v) => ({ hl: ['sh', ...v], hr: ['sh', ...v] });
+  const low = [0.03, -0.545, 0.02], mid = [0.035, -0.29, 0.26], top = [0.035, -0.06, 0.19];
+  return {
+    name: 'Bizeps-Curls', dur: 2.6, hinge: true,
+    musc: { biceps: 1, forearms: 0.6, shoulders: 0.15 },
+    cam: { pos: [1.55, 1.35, 2.5], look: [0, 1.08, 0] },
+    effort: (t) => Math.sin(Math.PI * clamp(t / 0.92, 0, 1)),
+    keys: [
+      [0, { ...stand, ...hand(low) }], [0.08, {}],
+      [0.26, { ...hand(mid), c: [-4, 0, 0] }],
+      [0.42, { ...hand(top), c: [-5, 0, 0], h: -6 }], [0.54, {}],
+      [0.74, { ...hand(mid), c: [-4, 0, 0] }],
+      [0.92, { ...hand(low), c: [-3, 0, 0], h: -4 }], [1, {}],
+    ],
+  };
+})();
+// Langhantelrudern vorgebeugt: Oberkörper bleibt ruhig, Ellenbogen ziehen nach hinten oben
+EXERCISES.row = (() => {
+  const base = { p: [0, 0.9, -0.2], pr: [48, 0, 0], c: [2, 0, 0], h: 20, fl: [0.13, A, 0.04, 0, 5], fr: [-0.13, A, 0.04, 0, -5], kl: [0.15, 0, 1], kr: [-0.15, 0, 1], ea: [0.35, 0.45, -0.85], sup: -90 };
+  const hand = (v) => ({ hl: ['sh', ...v], hr: ['sh', ...v] });
+  const low = [0.07, -0.545, 0.0], mid = [0.075, -0.45, -0.08], top = [0.08, -0.31, -0.15];
+  return {
+    name: 'Langhantelrudern', dur: 2.6, hinge: true,
+    attach: { bar: 'hands' },
+    musc: { lats: 1, traps: 0.6, biceps: 0.5, shoulders: 0.4, lowerback: 0.4, forearms: 0.35 },
+    cam: { pos: [2.5, 1.75, -1.5], look: [0, 0.8, 0] },
+    effort: (t) => Math.sin(Math.PI * clamp(t / 0.92, 0, 1)),
+    keys: [
+      [0, { ...base, ...hand(low) }], [0.1, {}],
+      [0.3, hand(mid)],
+      [0.45, { ...hand(top), c: [0, 0, 0] }], [0.58, {}],
+      [0.76, { ...hand(mid), c: [2, 0, 0] }],
+      [0.92, hand(low)], [1, {}],
+    ],
+  };
+})();
+// Varianten: Hammer-Curls (neutraler Griff) und Rudern im Untergriff
+const withSup = (ex, name, sup) => ({ ...ex, name, keys: ex.keys.map(([t, k]) => [t, 'sup' in k ? { ...k, sup } : k]) });
+EXERCISES.hammer = withSup(EXERCISES.curl, 'Hammer-Curls', 0);
+EXERCISES.rowug = withSup(EXERCISES.row, 'Rudern im Untergriff', 90);
+
 // Welche Übung aus der Datenbank welche Animation bekommt
 export const ANIM = {
   Barbell_Squat: 'squat', Barbell_Full_Squat: 'squat', Wide_Stance_Barbell_Squat: 'squat',
@@ -193,6 +237,8 @@ export const ANIM = {
   'Single-Leg_Hop_Progression': 'hop',
   Speed_Squats: 'speedsquat',
   Single_Leg_Glute_Bridge: 'slgb',
+  Dumbbell_Bicep_Curl: 'curl', Hammer_Curls: 'hammer',
+  Bent_Over_Barbell_Row: 'row', 'Reverse_Grip_Bent-Over_Rows': 'rowug',
 };
 
 // ---------- Interpolation ----------
