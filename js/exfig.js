@@ -2,6 +2,7 @@
 // nur die Hauptmuskeln glühen weich in der Akzentfarbe. Weniger ist mehr.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EXERCISES, poseAt, ANIM } from './exdata.js';
 export { EXERCISES, ANIM };
 
@@ -146,28 +147,33 @@ function glowMaterial(base, accent) {
 function buildProps(M) {
   const P = {};
   const sh = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+  // Hantelscheibe als Drehkörper: gerundeter Rand, vertiefte Mitte, Nabe
+  const prof = (R, W) => [[0.026, -W * 0.42], [0.058, -W * 0.42], [0.066, -W * 0.36], [R * 0.86, -W * 0.36], [R * 0.9, -W * 0.5], [R - 0.008, -W * 0.5], [R, -W * 0.38], [R, W * 0.38], [R - 0.008, W * 0.5], [R * 0.9, W * 0.5], [R * 0.86, W * 0.36], [0.066, W * 0.36], [0.058, W * 0.42], [0.026, W * 0.42], [0.026, -W * 0.42]];
+  const plateGeo = (R, W) => { const g = new THREE.LatheGeometry(prof(R, W).map(([r, y]) => new THREE.Vector2(r, y)), 72); g.rotateZ(Math.PI / 2); return g; };
+  const bigPlate = plateGeo(0.225, 0.05), smallPlate = plateGeo(0.165, 0.036);
   const bar = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.75, 16), M.metal); shaft.rotation.z = Math.PI / 2; bar.add(shaft);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.75, 24), M.metal); shaft.rotation.z = Math.PI / 2; bar.add(shaft);
   for (const s of [1, -1]) {
-    const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.045, 48), M.plate); pl.rotation.z = Math.PI / 2; pl.position.x = s * 0.66; bar.add(pl);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.006, 8, 48), M.metal); rim.rotation.y = Math.PI / 2; rim.position.x = s * 0.636; bar.add(rim);
-    const pl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 48), M.plate); pl2.rotation.z = Math.PI / 2; pl2.position.x = s * 0.705; bar.add(pl2);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 20), M.metal); col.rotation.z = Math.PI / 2; col.position.x = s * 0.61; bar.add(col);
+    const pl = new THREE.Mesh(bigPlate, M.plate); pl.position.x = s * 0.66; bar.add(pl);
+    const pl2 = new THREE.Mesh(smallPlate, M.plate); pl2.position.x = s * 0.708; bar.add(pl2);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 24), M.metal); sleeve.rotation.z = Math.PI / 2; sleeve.position.x = s * 0.72; bar.add(sleeve);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 24), M.metal); col.rotation.z = Math.PI / 2; col.position.x = s * 0.6; bar.add(col);
   }
   P.bar = sh(bar);
+  const head = new RoundedBoxGeometry(0.1, 0.07, 0.1, 3, 0.012);
   const db = () => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 16), M.metal));
-    for (const s of [1, -1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 6), M.plate); w.position.y = s * 0.11; g.add(w); }
+    for (const s of [1, -1]) { const w = new THREE.Mesh(head, M.plate); w.position.y = s * 0.11; g.add(w); }
     return sh(g);
   };
   P.dbL = db(); P.dbR = db(); P.db1 = db(); P.db1.scale.setScalar(1.25);
   const bench = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 1.1), M.pad); top.position.y = 0.42; bench.add(top);
-  for (const z of [-0.42, 0.42]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.06), M.plate); leg.position.set(0, 0.19, z); bench.add(leg); }
+  const top = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.08, 1.1, 4, 0.025), M.pad); top.position.y = 0.42; bench.add(top);
+  for (const z of [-0.42, 0.42]) { const leg = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.38, 0.05, 2, 0.01), M.frame); leg.position.set(0, 0.19, z); bench.add(leg); }
   P.bench = sh(bench);
-  P.step = sh(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.34), M.pad));
-  P.mat = sh(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.012, 1.9), new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.95, metalness: 0 })));
+  P.step = sh(new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.1, 0.34, 3, 0.018), M.pad));
+  P.mat = sh(new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.012, 1.9, 2, 0.005), new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 1, metalness: 0 })));
   return P;
 }
 
@@ -185,6 +191,14 @@ function envMap(renderer) {
   pm.dispose();
   return tex;
 }
+function bgTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(128, 120, 0, 128, 140, 230);
+  r.addColorStop(0, '#1c1d21'); r.addColorStop(0.6, '#08080a'); r.addColorStop(1, '#000');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 320);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function floorTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
@@ -194,7 +208,7 @@ function floorTex() {
   return new THREE.CanvasTexture(c);
 }
 
-export async function createStage(canvas, { accent = '#ededef', pixelRatio = Math.min(2, window.devicePixelRatio || 1), interactive = true, model = './models/Xbot.glb' } = {}) {
+export async function createStage(canvas, { accent = '#ededef', pixelRatio = Math.min(2.5, window.devicePixelRatio || 1), interactive = true, model = './models/Xbot.glb' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -202,9 +216,10 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   scene.environment = envMap(renderer); scene.environmentIntensity = 0.9;
+  scene.background = bgTex();
   const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
   const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.2, 4.5, 2.2); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -1.8, right: 1.8, top: 2.4, bottom: -0.8, near: 0.5, far: 10 }); key.shadow.bias = -0.0005; key.shadow.radius = 6;
+  key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1.8, right: 1.8, top: 2.4, bottom: -0.8, near: 0.5, far: 10 }); key.shadow.bias = -0.0005; key.shadow.radius = 6;
   scene.add(key);
   const rimL = new THREE.DirectionalLight(0xc9d6ff, 4.2); rimL.position.set(-3, 2.5, -3.2); scene.add(rimL);
   const rimR = new THREE.DirectionalLight(0xffe6cc, 3.0); rimR.position.set(3.2, 2, -2.6); scene.add(rimR);
@@ -219,7 +234,7 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
   scene.add(fig);
   const accentCol = new THREE.Color(accent);
   const surfMat = glowMaterial(new THREE.MeshPhysicalMaterial({ color: 0x26272c, roughness: 0.4, metalness: 0.1, clearcoat: 0.9, clearcoatRoughness: 0.28, sheen: 0.35, sheenColor: new THREE.Color(0x8a93a3), sheenRoughness: 0.6 }), accentCol);
-  const jointMat = new THREE.MeshPhysicalMaterial({ color: 0x3a3c42, roughness: 0.3, metalness: 0.85, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+  const jointMat = new THREE.MeshPhysicalMaterial({ color: 0x232429, roughness: 0.34, metalness: 0.45, clearcoat: 0.9, clearcoatRoughness: 0.25 });
   let surf = null;
   fig.traverse((o) => {
     if (!o.isSkinnedMesh) return;
@@ -279,7 +294,12 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
     for (let k = 2; k <= 3; k++) { const n = `${side}HandThumb${k}`; if (B[n]) B[n].quaternion.copy(rest[n].q).multiply(qFrom(0, 0, (side === 'Left' ? -1 : 1) * amt * 30)); }
   }
 
-  const P = buildProps({ metal: new THREE.MeshPhysicalMaterial({ color: 0xc8cacf, roughness: 0.18, metalness: 1, clearcoat: 0.4 }), plate: new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.55, metalness: 0.2, clearcoat: 0.3 }), pad: new THREE.MeshPhysicalMaterial({ color: 0x141416, roughness: 0.7, sheen: 0.5, sheenColor: new THREE.Color(0x555a63) }) });
+  const P = buildProps({
+    metal: new THREE.MeshPhysicalMaterial({ color: 0xd0d2d7, roughness: 0.16, metalness: 1, clearcoat: 0.5 }),
+    plate: new THREE.MeshPhysicalMaterial({ color: 0x101012, roughness: 0.5, metalness: 0.15, clearcoat: 0.45, clearcoatRoughness: 0.4 }),
+    pad: new THREE.MeshPhysicalMaterial({ color: 0x151518, roughness: 0.62, sheen: 0.6, sheenColor: new THREE.Color(0x5a606b), sheenRoughness: 0.5 }),
+    frame: new THREE.MeshPhysicalMaterial({ color: 0x2b2d32, roughness: 0.35, metalness: 0.8 }),
+  });
   for (const k of ['bar', 'dbL', 'dbR', 'db1', 'bench', 'step', 'mat']) { P[k].visible = false; scene.add(P[k]); }
 
   let ex = null, fit = null, orbit = 0, orbitV = 0, dragX = null, playing = false, raf = 0, t0 = 0;
@@ -301,8 +321,12 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
     orbit = 0; fit = null; resize();
   }
 
+  let clock = 0;
   function posed(t) {
     const pose = poseAt(ex, t);
+    // ruhige Atmung im Oberkörper
+    const br = Math.sin(clock * 1.6) * 1.1;
+    pose.c = [(pose.c?.[0] || 0) + br, pose.c?.[1] || 0, pose.c?.[2] || 0];
     const qp = qFrom(...(pose.pr || [0, 0, 0]));
     // Becken
     const hips = B.Hips;
@@ -345,7 +369,7 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
       else if (A.bar === 'hips') { target = barPos.clone().add(V(s * 0.27, 0.0, 0.02)); grip = 1; pole = V(s * 0.8, -0.2, 0).normalize(); }
       else if (pose.db === 'goblet') { target = chestP.clone().add(V(s * 0.045, -0.02, 0.24).applyQuaternion(qwc)); grip = 1; pole = V(s * 0.6, -1, 0.1).applyQuaternion(qwc).normalize(); }
       else if (Array.isArray(h) && h[0] === 'run') { target = shp.clone().add(V(s * 0.05, -0.37, 0.04 + h[1] * 0.2).applyQuaternion(qwc)); grip = 0.8; pole = V(s * 0.25, -0.3, -1).applyQuaternion(qwc).normalize(); }
-      else if (Array.isArray(h)) { target = V(...h); grip = pose.bar ? 1 : 0.3; }
+      else if (Array.isArray(h)) { target = V(...h); grip = pose.bar ? 1 : 0.15; const ep = pose['e' + side[0].toLowerCase()]; if (ep) pole = V(...ep).normalize(); }
       else { target = shp.clone().add(V(s * 0.035, -(L.up + L.fore - 0.02), 0.03)); grip = pose.db ? 1 : 0.25; }
       const r = ik(shp, target, L.up, L.fore, pole);
       const ant = pole.clone().negate();
@@ -389,8 +413,9 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
     const dir = V(...ex.cam.pos).sub(V(...ex.cam.look)).normalize();
     fit = { c, dir, pts };
   }
+  let drift = 0;
   function camAt() {
-    const dir = fit.dir.clone().applyAxisAngle(V(0, 1, 0), orbit);
+    const dir = fit.dir.clone().applyAxisAngle(V(0, 1, 0), orbit + drift);
     const right = V().crossVectors(V(0, 1, 0), dir).normalize(), u = V().crossVectors(dir, right);
     const tv = Math.tan((cam.fov / 2) * DEG) * 0.9, th = tv * cam.aspect;
     let d = 0;
@@ -416,6 +441,8 @@ export async function createStage(canvas, { accent = '#ededef', pixelRatio = Mat
     if (!playing) return;
     if (!canvas.isConnected) { playing = false; return; }
     if (dragX === null) { orbitV *= 0.94; orbit += orbitV; }
+    clock = (now - t0) / 1000;
+    drift = 0.13 * Math.sin(clock * 0.22);
     frame(((now - t0) / 1000) / ex.dur);
     raf = requestAnimationFrame(loop);
   }

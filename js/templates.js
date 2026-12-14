@@ -2,40 +2,55 @@
 // danach kannst du sie frei ändern. Wiederholungsbereiche werden nur gesetzt, wenn du für die Übung
 // noch keine eigenen eingestellt hast.
 import { state, save } from './store.js';
-import { getEx, exCfg } from './data.js';
+import { getEx, exCfg, lastInfo } from './data.js';
 import { thumb } from './exlib.js';
 import { $, $$, html, raw, toast, sheet, uid } from './util.js';
 
-const x = (exId, sets, r, note = '', tmpl = null) => ({ exId, sets, r, note, tmpl });
+const x = (exId, sets, r, note = '', tmpl = null, int = null) => ({ exId, sets, r, note, tmpl, int });
+const bw3 = (r) => [{ r, w: 0 }, { r, w: 0 }, { r, w: 0 }];
 const plain = (name, ids) => ({ name, items: ids.map((id) => x(id, 3, null)) });
 
 export const LIBRARY = [
   {
-    id: 'fussball-beine', name: 'Fußball-Beine', badge: 'Neu', mins: 65,
-    sub: 'Schnell, stark, verletzungsfest',
-    what: 'Beintraining wie im Profifußball: erst Sprünge für Antritt und Spritzigkeit, dann schwere Grundübungen für Kraft, dann einbeinige Arbeit für Stabilität und Richtungswechsel.',
-    why: [
-      ['Sprünge zuerst', 'Explosives Training wirkt nur ausgeruht. Kurze Sätze, nicht bis zur Erschöpfung.'],
-      ['Kniebeuge und Rumänisches Kreuzheben', 'Die Kraftbasis für Sprint und Schuss. Wenig Wiederholungen, saubere Technik.'],
-      ['Bulgarische Split Squats', 'Fußball wird auf einem Bein gespielt. Stabiler und schwerer belastbar als normale Ausfallschritte.'],
-      ['Glute Bridge', 'Gesäß ist der Motor beim Sprinten. Schnell aufgebaut, Stange auf die Hüfte, los.'],
-      ['Seitliche Ausfallschritte', 'Adduktoren und Leiste, wichtig für Richtungswechsel.'],
-      ['Wadenheben einbeinig', 'Sprunggelenk und Achillessehne für Antritte und Landungen.'],
+    id: 'fussball-beine', name: 'Fußball-Beine', badge: 'Neu', mins: 45,
+    sub: 'Zwei kurze Leg Days: schwer und schnell',
+    what: 'Zwei Tage mit je fünf Übungen. Tag A macht dich stark, Tag B macht dich schnell. Zusammen ergibt das Antritt, Sprungkraft und stabile Beine für die Winterpause.',
+    how: [
+      ['schwer', 'Gewicht so wählen, dass noch 1 bis 2 Wiederholungen gingen. Lange Pausen, 2 bis 3 Minuten.'],
+      ['leicht', 'Etwa die Hälfte vom schweren Gewicht. Runter kontrolliert, hoch so schnell es geht. Aufhören, bevor es langsam wird.'],
+      ['Körpergewicht', 'Kurzer Bodenkontakt, maximal hoch und schnell. Qualität vor Menge.'],
     ],
-    tip: 'Ein- bis zweimal pro Woche, nicht direkt vor einem Spiel. Wer einen Partner hat: Nordic Curls als Bonus, sie schützen nachweislich den Beinbeuger vor Zerrungen.',
-    plans: [{
-      name: 'Fußball-Beine',
-      items: [
-        x('Single-Leg_Hop_Progression', 3, [10, 15], 'je Bein, schnell und federnd', [{ r: 10, w: 0 }, { r: 10, w: 0 }, { r: 10, w: 0 }]),
-        x('Split_Jump', 3, [6, 8], 'je Seite, explosiv', [{ r: 6, w: 0 }, { r: 6, w: 0 }, { r: 6, w: 0 }]),
-        x('Barbell_Squat', 3, [5, 8], 'schwer, saubere Tiefe'),
-        x('Romanian_Deadlift', 3, [6, 10], 'Hüfte nach hinten, Rücken gerade'),
-        x('Split_Squat_with_Dumbbells', 3, [8, 10], 'je Seite, hinterer Fuß auf der Bank'),
-        x('Barbell_Glute_Bridge', 3, [8, 12], 'oben 1 Sek. halten'),
-        x('Barbell_Side_Split_Squat', 3, [6, 8], 'je Seite, geht auch mit Kurzhantel'),
-        x('Standing_Dumbbell_Calf_Raise', 3, [10, 15], 'einbeinig auf einer Stufe'),
-      ],
-    }],
+    why: [
+      ['Kniebeuge', 'Die Basis für Sprint und Schuss: schwer für Maximalkraft, leicht und explosiv für Schnellkraft.'],
+      ['Rumänisches Kreuzheben', 'Stärkt den Beinbeuger, wo sich Fußballer am häufigsten zerren.'],
+      ['Bulgarische Split Squats', 'Fußball wird auf einem Bein gespielt. Stabil und schwer belastbar.'],
+      ['Glute Bridge', 'Gesäß ist der Motor beim Sprinten. Schnell aufgebaut, Stange auf die Hüfte, los.'],
+      ['Sprünge', 'Pogo- und Split-Sprünge trainieren Sprunggelenk und Antritt.'],
+      ['Seitliche Ausfallschritte', 'Adduktoren und Leiste, wichtig für Richtungswechsel.'],
+    ],
+    tip: 'Tag A und Tag B je einmal pro Woche, mit mindestens zwei Tagen Abstand, zum Beispiel Montag und Donnerstag. Nicht direkt vor einem Spiel.',
+    plans: [
+      {
+        name: 'Beine A: Maximalkraft',
+        items: [
+          x('Barbell_Squat', 4, [3, 5], 'schwer, 2–3 Min. Pause', null, 'schwer'),
+          x('Romanian_Deadlift', 3, [5, 6], 'schwer, Rücken gerade', null, 'schwer'),
+          x('Split_Squat_with_Dumbbells', 3, [6, 8], 'je Seite, schwer', null, 'schwer'),
+          x('Barbell_Glute_Bridge', 3, [6, 8], 'schwer, oben 1 Sek. halten', null, 'schwer'),
+          x('Standing_Dumbbell_Calf_Raise', 3, [8, 10], 'einbeinig, schwer', null, 'schwer'),
+        ],
+      },
+      {
+        name: 'Beine B: Schnellkraft',
+        items: [
+          x('Single-Leg_Hop_Progression', 3, [10, 12], 'je Bein, kurzer Bodenkontakt', bw3(10), 'Körpergewicht'),
+          x('Split_Jump', 3, [5, 6], 'je Seite, maximal hoch', bw3(5), 'Körpergewicht'),
+          { ...x('Speed_Squats', 5, [3, 3], 'leicht, explosiv hoch', null, 'leicht'), base: 'Barbell_Squat', pct: 0.5 },
+          x('Barbell_Side_Split_Squat', 3, [6, 8], 'je Seite, leicht, schnell zurück', null, 'leicht'),
+          x('Single_Leg_Glute_Bridge', 3, [8, 10], 'je Seite, explosiv hoch', bw3(8), 'Körpergewicht'),
+        ],
+      },
+    ],
   },
   {
     id: 'ganzkoerper', name: 'Ganzkörper A und B', mins: 55, sub: 'Für 2 bis 3 Tage die Woche',
@@ -67,14 +82,22 @@ export const LIBRARY = [
 const count = (t) => t.plans.reduce((a, p) => a + p.items.length, 0);
 const repTxt = (it) => {
   const r = it.r || [exCfg(it.exId).rmin, exCfg(it.exId).rmax];
-  return `${it.sets} × ${r[0]}–${r[1]}`;
+  return `${it.sets} × ${r[0] === r[1] ? r[0] : r[0] + '–' + r[1]}`;
 };
 
 // Vorlage in die eigenen Pläne kopieren
 export function adopt(t) {
   const made = [];
   for (const p of t.plans) {
-    const plan = { id: uid('p'), name: p.name, tpl: t.id, items: p.items.map((it) => ({ id: uid('i'), exId: it.exId, sets: it.sets, note: it.note || '', tmpl: it.tmpl || null })) };
+    // Leichte Variante: Startgewicht aus der schweren Übung ableiten (z. B. 50 % der Kniebeuge)
+    const tmplOf = (it) => {
+      if (it.tmpl) return it.tmpl;
+      const li = it.base && lastInfo(it.base);
+      if (!li || !li.w) return null;
+      const w = Math.max(20, Math.round((li.w * it.pct) / 2.5) * 2.5);
+      return Array.from({ length: it.sets }, () => ({ r: it.r[0], w }));
+    };
+    const plan = { id: uid('p'), name: p.name, tpl: t.id, items: p.items.map((it) => ({ id: uid('i'), exId: it.exId, sets: it.sets, note: it.note || '', tmpl: tmplOf(it) })) };
     for (const it of p.items) {
       if (it.r && !state.exSettings[it.exId]) state.exSettings[it.exId] = { rmin: it.r[0], rmax: it.r[1] };
     }
@@ -107,8 +130,9 @@ export function templateSheet(t, go) {
     ${t.plans.map((p) => html`${t.plans.length > 1 ? html`<h2>${p.name}</h2>` : ''}
       <div class="group" style="background:var(--graphite)">${p.items.map((it, k) => {
         const e = getEx(it.exId);
-        return html`<div class="li">${raw(thumb(e))}<div class="meta"><div class="name">${k + 1}. ${e.n.split(' – ')[0]}</div><div class="sub">${repTxt(it)} Wdh.${it.note ? ', ' + it.note : ''}</div></div></div>`;
+        return html`<div class="li">${raw(thumb(e))}<div class="meta"><div class="name">${k + 1}. ${e.n.split(' – ')[0]}</div><div class="sub">${repTxt(it)} Wdh.${it.note ? ', ' + it.note : ''}</div></div>${it.int ? html`<span class="int int-${it.int === 'schwer' ? 'h' : it.int === 'leicht' ? 'l' : 'b'}">${it.int}</span>` : ''}</div>`;
       })}</div>`)}
+    ${t.how ? html`<h2>Schwer oder leicht?</h2><div class="tpl-why">${t.how.map(([a, b]) => html`<div><span class="int int-${a === 'schwer' ? 'h' : a === 'leicht' ? 'l' : 'b'}" style="align-self:flex-start">${a}</span><span>${b}</span></div>`)}</div>` : ''}
     ${t.why ? html`<h2>Warum diese Übungen</h2><div class="tpl-why">${t.why.map(([a, b]) => html`<div><b>${a}</b><span>${b}</span></div>`)}</div>` : ''}
     ${t.tip ? html`<div class="tip up mt"><span>${t.tip}</span></div>` : ''}
     <button class="btn primary block mt" id="tp-add">${have.length ? 'Nochmal hinzufügen' : 'Plan übernehmen'}</button>

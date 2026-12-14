@@ -123,7 +123,7 @@ export function planEdit(el, id) {
       return html`<div class="li has-thumb" data-i="${i}" style="align-items:flex-start;flex-wrap:wrap">
         ${raw(thumb(e))}
         <div class="meta"><div class="name">${e.n}</div>
-          <div class="sub">${cfg.rmin}–${cfg.rmax} Wdh.${it.note ? ', ' + it.note : ''}</div>
+          <div class="sub">${cfg.rmin === cfg.rmax ? cfg.rmin : cfg.rmin + '–' + cfg.rmax} Wdh.${it.note ? ', ' + it.note : ''}</div>
           <div class="sub" style="color:var(--platinum)">${li ? `Zuletzt ${fmtW(li.w)} kg × ${li.r}` : 'Noch kein Gewicht'}</div>
           <div class="row gap-s mt" style="margin-top:10px">
             <button class="step" data-sm="${i}" aria-label="Satz weniger">−</button>
@@ -245,7 +245,7 @@ function exBlock(it, i) {
   return html`<section class="exb ${allDone ? 'done' : ''}" data-i="${i}">
     <div class="exb-h">${raw(thumb(e, { anim: true }))}
       <div class="meta" data-info="${i}"><div class="name">${e.n}</div>
-        <div class="sub">${cfg.rmin}–${cfg.rmax} Wdh.${perHand(e) ? ', kg pro Hantel' : ''}${it.note ? ', ' + it.note : ''}</div>
+        <div class="sub">${cfg.rmin === cfg.rmax ? cfg.rmin : cfg.rmin + '–' + cfg.rmax} Wdh.${perHand(e) ? ', kg pro Hantel' : ''}${it.note ? ', ' + it.note : ''}</div>
         ${li ? html`<div class="sub">Zuletzt ${fmtW(li.w)} kg × ${li.r}${other}</div>` : ''}</div>
       <button class="iconbtn plain" data-menu="${i}" aria-label="Optionen">${raw(I.dots)}</button></div>
     ${sug ? html`<div class="tip ${sug.kind}">${raw(tipIcon)}<span>${sug.text}</span></div>` : ''}

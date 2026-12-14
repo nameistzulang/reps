@@ -46,7 +46,7 @@ export const EXERCISES = {
   rdl: {
     name: 'Rumänisches Kreuzheben', dur: 3.4,
     musc: { hamstrings: 1, glutes: 1, lowerback: 0.6, forearms: 0.3 },
-    cam: { pos: [3.1, 1.05, 0.7], look: [0, 0.8, 0] },
+    cam: { pos: [2.6, 1.15, 2.0], look: [0, 0.8, 0] },
     keys: [
       [0, { p: [0, S, 0.02], pr: [4, 0, 0], c: [-2, 0, 0], h: 0, fl: [0.12, A, 0.02, 0, 5], fr: [-0.12, A, 0.02, 0, -5], kl: [0.1, 0, 1], kr: [-0.1, 0, 1], bar: [0, 0.74, 0.12], hl: [0.23, 0.74, 0.12], hr: [-0.23, 0.74, 0.12] }],
       [0.1, {}],
@@ -152,6 +152,35 @@ export const EXERCISES = {
   })(),
 };
 
+// Speed-Kniebeuge: gleiche Bewegung, runter kontrolliert, hoch explosiv
+EXERCISES.speedsquat = {
+  ...EXERCISES.squat, name: 'Speed-Kniebeuge', dur: 2.3,
+  effort: (t) => (t > 0.42 && t < 0.7 ? 1 : 0.45),
+  keys: [
+    [0, EXERCISES.squat.keys[0][1]],
+    [0.1, {}],
+    [0.48, { p: [0, 0.6, -0.18], pr: [36, 0, 0], c: [-6, 0, 0], h: -12, kl: [0.42, 0, 1], kr: [-0.42, 0, 1] }],
+    [0.68, { p: [0, 1.04, 0.03], pr: [4, 0, 0], c: [-4, 0, 0], h: -2, fl: [0.15, A, 0, 18, 6], fr: [-0.15, A, 0, 18, -6], kl: [0.35, 0, 1], kr: [-0.35, 0, 1] }],
+    [0.82, { p: [0, S, 0.02], pr: [6, 0, 0], fl: [0.15, A, 0], fr: [-0.15, A, 0] }],
+    [1, {}],
+  ],
+};
+// Einbeinige Glute Bridge ohne Gewicht: freies Bein bleibt in Verlängerung gestreckt
+EXERCISES.slgb = {
+  name: 'Glute Bridge einbeinig', dur: 2.6, mat: true,
+  musc: { glutes: 1, hamstrings: 0.6, abs: 0.2 },
+  cam: { pos: [2.6, 1.0, 0.9], look: [0, 0.3, -0.1] },
+  effort: (t) => Math.sin(Math.PI * Math.min(1, t / 0.9)),
+  keys: [
+    [0, { p: [0, 0.125, 0], pr: [-90, 0, 0], c: [0, 0, 0], h: 8, fl: [0.11, A, 0.56, 0, 4], fr: [-0.1, 0.74, 0.68, 20, 0], kl: [0.25, 1, 0.3], kr: [0, 0, 1], hl: [0.25, 0.03, 0.1], hr: [-0.25, 0.03, 0.1], el: [1, 0.3, 0], er: [-1, 0.3, 0] }],
+    [0.08, {}],
+    [0.36, { p: [0, 0.43, -0.07], pr: [-124, 0, 0], c: [6, 0, 0], h: 30, fr: [-0.1, 0.94, 0.7, 20, 0] }],
+    [0.52, {}],
+    [0.9, { p: [0, 0.125, 0], pr: [-90, 0, 0], c: [0, 0, 0], h: 8, fr: [-0.1, 0.74, 0.68, 20, 0] }],
+    [1, {}],
+  ],
+};
+
 // Welche Übung aus der Datenbank welche Animation bekommt
 export const ANIM = {
   Barbell_Squat: 'squat', Barbell_Full_Squat: 'squat', Wide_Stance_Barbell_Squat: 'squat',
@@ -162,9 +191,12 @@ export const ANIM = {
   Standing_Dumbbell_Calf_Raise: 'calf',
   Split_Jump: 'splitjump',
   'Single-Leg_Hop_Progression': 'hop',
+  Speed_Squats: 'speedsquat',
+  Single_Leg_Glute_Bridge: 'slgb',
 };
 
 // ---------- Interpolation ----------
+// Monotone kubische Kurven (Fritsch–Carlson): weich, ohne Überschwingen, Pausen bleiben ruhig.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function resolveKeys(ex) {
   if (ex._k) return ex._k;
@@ -172,22 +204,53 @@ function resolveKeys(ex) {
   ex._k = ex.keys.map(([t, k]) => { last = { ...last, ...k }; return [t, last]; });
   return ex._k;
 }
-const lerp = (a, b, u) => a + (b - a) * u;
-function mix(a, b, u) {
-  if (typeof a === 'number' && typeof b === 'number') return lerp(a, b, u);
-  if (Array.isArray(a) && Array.isArray(b)) return a.map((v, i) => (typeof v === 'number' && typeof b[i] === 'number' ? lerp(v, b[i], u) : (u < 0.5 ? v : b[i])));
-  return u < 0.5 ? a : b;
+function tangents(T, v) {
+  const n = v.length, d = [], m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d.push((v[i + 1] - v[i]) / Math.max(1e-6, T[i + 1] - T[i]));
+  const cyc = Math.abs(v[0] - v[n - 1]) < 1e-6; // Schleife: Anfang = Ende
+  for (let i = 0; i < n; i++) {
+    const a = i > 0 ? d[i - 1] : (cyc ? d[n - 2] : d[0]);
+    const b = i < n - 1 ? d[i] : (cyc ? d[0] : d[n - 2]);
+    if (a * b <= 0) { m[i] = 0; continue; }
+    const h0 = i > 0 ? T[i] - T[i - 1] : (T[n - 1] - T[n - 2]), h1 = i < n - 1 ? T[i + 1] - T[i] : (T[1] - T[0]);
+    const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+    m[i] = (w1 + w2) / (w1 / a + w2 / b);
+  }
+  return m;
 }
+function prep(ex) {
+  if (ex._c) return ex._c;
+  const K = resolveKeys(ex), T = K.map((k) => k[0]);
+  const props = new Set(); K.forEach(([, o]) => Object.keys(o).forEach((k) => props.add(k)));
+  const ch = {};
+  for (const p of props) {
+    const vals = K.map(([, o]) => o[p]);
+    if (vals.every((v) => typeof v === 'number')) ch[p] = { k: 'n', vals, m: tangents(T, vals) };
+    else if (vals.every((v) => Array.isArray(v)) && vals.every((v) => v.length === vals[0].length)) {
+      const comps = vals[0].map((_, j) => (vals.every((v) => typeof v[j] === 'number') ? { vals: vals.map((v) => v[j]), m: tangents(T, vals.map((v) => v[j])) } : null));
+      ch[p] = { k: 'a', vals, comps };
+    } else ch[p] = { k: 's', vals };
+  }
+  ex._c = { T, ch };
+  return ex._c;
+}
+const herm = (v0, v1, m0, m1, h, s) => {
+  const s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * v0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * v1 + (s3 - s2) * h * m1;
+};
 export function poseAt(ex, t) {
-  const K = resolveKeys(ex);
+  const { T, ch } = prep(ex);
   t = ((t % 1) + 1) % 1;
   let i = 0;
-  while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [t0, a] = K[i], [t1, b] = K[i + 1];
-  const u0 = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 0;
-  const u = 0.5 - 0.5 * Math.cos(Math.PI * u0);
+  while (i < T.length - 2 && t > T[i + 1]) i++;
+  const h = Math.max(1e-6, T[i + 1] - T[i]);
+  const s = clamp((t - T[i]) / h, 0, 1);
   const out = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = a[k] !== undefined && b[k] !== undefined ? mix(a[k], b[k], u) : (a[k] ?? b[k]);
+  for (const [p, c] of Object.entries(ch)) {
+    if (c.k === 'n') out[p] = herm(c.vals[i], c.vals[i + 1], c.m[i], c.m[i + 1], h, s);
+    else if (c.k === 'a') out[p] = c.comps.map((cc, j) => (cc ? herm(cc.vals[i], cc.vals[i + 1], cc.m[i], cc.m[i + 1], h, s) : (s < 0.5 ? c.vals[i][j] : c.vals[i + 1][j])));
+    else out[p] = (s < 0.5 ? c.vals[i] : c.vals[i + 1]) ?? c.vals[i] ?? c.vals[i + 1];
+  }
   out._effort = ex.effort ? ex.effort(t) : Math.sin(Math.PI * clamp(t / 0.9, 0, 1));
   return out;
 }
