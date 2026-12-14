@@ -7,7 +7,7 @@ import { $, $$, html, raw, sheet, toast, fmt, fmtDate, lineChart, uid, todayKey,
 import { thumb } from './exlib.js';
 import { askBodyweight, go } from './app.js';
 import { ranksView, emblem } from './rewards.js';
-import { game } from './game.js';
+import { game, rankOf, nextTarget } from './game.js';
 
 let mode = 'ranks';
 const COLORS = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)', strong: 'var(--strong)', hl: 'var(--ok)' };
@@ -132,8 +132,10 @@ function pairHtml(p) {
 function muscleSheet(keys, title, ms, vs) {
   const rows = keys.map((m) => {
     const o = ms.muscles[m];
+    const rk = o ? rankOf(o.score) : null, nt = o ? nextTarget(m, ms) : null;
     return html`<div class="card"><div class="row between"><b>${MUSCLES[m]}</b>
       <span class="small muted">${fmt(vs[m] || 0, 1)} Sätze/Wo</span></div>
+      ${rk ? html`<div class="row gap mt">${raw(emblem(rk.t, rk.sub, 34))}<div class="grow"><b>${rk.label}</b><div class="muted small">${nt ? `${nt.tier.n} bei ${nt.name.split(' – ')[0]} ${nt.bwEx ? (nt.w ? '+' + fmt(nt.w, 1) + ' kg' : 'mit Körpergewicht') : fmt(nt.w, 1) + ' kg'}${nt.perHand ? ' je Hand' : ''} × ${nt.reps}` : 'Höchster Rang erreicht'}</div></div></div>` : ''}
       ${o ? html`<div class="row gap mt"><div class="grow bar-h"><div style="width:${Math.min(100, o.score / 1.6)}%;background:${raw(COLORS[strengthColor(o.rel)])}"></div></div><b>${Math.round(o.score)}</b></div>
         <div class="dim small">Kraft-Index ${Math.round(o.score)} (${LEVEL(o.score)}) · ${Math.round(o.rel * 100)} % vom Schnitt</div>
         ${o.list.map((x) => html`<div class="small mt row between"><span>${x.name}</span><span class="muted">${Math.round(x.idx)} · 1RM ~${fmt(x.e1rm, 1)} kg${x.old ? ' (alt)' : ''}</span></div>`)}`

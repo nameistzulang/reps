@@ -59,7 +59,7 @@ function comboState(G) {
   if (trained && f.pHit) return { on: true, t: `aktiv, +${n0(d.combo || 0)} XP` };
   if (trained) return { on: false, t: `noch ${n0(Math.max(1, f.pGoal * 0.95 - f.p))} g Protein` };
   if (f.pHit) return { on: false, t: 'jetzt noch trainieren' };
-  return { on: false, t: 'Training + Protein' };
+  return { on: false, t: 'heute möglich' };
 }
 export function playerCard(G = game()) {
   const C = 2 * Math.PI * 27;
@@ -253,26 +253,53 @@ async function showOne(it) {
 async function intro(go) {
   const G = fresh();
   const r = await overlay(`<div class="big-lv">${G.L}</div><div class="k">NEU IN REPS</div><div class="h">Dein Training zählt jetzt</div>
-    <div class="p">Aus deinem bisherigen Verlauf hast du <b>${n0(G.xp)} XP</b> gesammelt. Das ist Level ${G.L}, <b>${G.title}</b>.</div>
+    <div class="p">${state.workouts.filter((w) => !w.baseline).length > 1 ? 'Aus deinem bisherigen Verlauf hast du' : 'Mit deinem ersten Training hast du'} <b>${n0(G.xp)} XP</b> gesammelt. Das ist Level ${G.L}, <b>${G.title}</b>.</div>
     <div class="feat">
       <div>${ICO.rank}<span><b>Muskel-Ränge</b>Eisen bis Obsidian, je nachdem wie stark du im Verhältnis zu deinem Körpergewicht bist.</span></div>
       <div>${ICO.ghost.replace('<svg', '<svg style="fill:#fff;stroke:none"')}<span><b>Ghost-Duell</b>Jeder Satz tritt gegen dein letztes Training an. Stärker = XP.</span></div>
       <div>${ICO.bolt}<span><b>Combo ×1,5</b>Trainieren und am selben Tag dein Protein-Ziel treffen.</span></div>
     </div>`, ['Meine Ränge ansehen', 'Los geht\'s']);
   markShown();
+  state.game.recap = weekStart(weekStart(Date.now()) - 3 * 864e5); save();
   if (r === 0) { sessionStorage.setItem('reps-prog-mode', 'ranks'); go('/progress'); }
 }
+// Wochenrückblick: beim ersten Öffnen in einer neuen Woche
+const isoWeek = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); };
+async function recap() {
+  const G = fresh();
+  const ws = weekStart(Date.now());
+  const last = weekStart(ws - 3 * 864e5);
+  if ((state.game.recap || 0) >= last) return false;
+  state.game.recap = last; save();
+  const wk = G.wk[last];
+  if (!wk || !wk.sessions) return false;
+  const qs = (state.game.quests || {})[last] || [];
+  const wkInfo = G.weeks.find((w) => w.ws === last) || {};
+  const qd = qs.filter((q) => { const v = q.k === 'sets' ? (wk.sets || {})[q.m] || 0 : q.k === 'protein' ? wk.protein : q.k === 'log' ? wk.logged : q.k === 'ghost' ? wk.ghosts : q.k === 'pr' ? wk.prs : wk.sessions; return (v || 0) >= q.of; }).length;
+  const fr = (state.friends || []).filter((f) => f.ws === last);
+  const place = fr.length ? 1 + fr.filter((f) => f.xpWeek > Math.round(wk.xp)).length : 0;
+  const cell = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+  const r = await overlay(`<div class="k">KW ${isoWeek(last)} IM RÜCKBLICK</div><div class="h">+${n0(wk.xp)} XP</div>
+    <div class="p">${wkInfo.st === 'perfect' ? `Wochenziel geschafft. Deine Serie steht bei <b>${G.streak} ${G.streak === 1 ? 'Woche' : 'Wochen'}</b>.` : wkInfo.st === 'shield' ? 'Wochenziel verpasst, aber dein <b>Schutzschild</b> hat die Serie gerettet.' : `Wochenziel diesmal verpasst (${wk.sessions} von ${G.target}). Neue Woche, neue Chance.`}</div>
+    <div class="recap">${cell(wk.sessions, 'Trainings')}${cell(wk.prs, 'Rekorde')}${cell(wk.ghosts, 'Ghost besiegt')}${cell(wk.protein || 0, 'Protein-Tage')}${qs.length ? cell(`${qd}/${qs.length}`, 'Quests') : ''}${place ? cell(`#${place}`, `von ${fr.length + 1} im Duell`) : ''}</div>`,
+    ['Teilen', 'Weiter']);
+  if (r === 0) shareCard(G, last);
+  return true;
+}
+
 export async function maybeCelebrate(go) {
   if (busy || document.body.classList.contains('onb-open') || document.querySelector('.onb, .sheet-wrap, .celeb')) return;
   if (location.hash === '#/workout') return;
   const g = state.game;
   if (g.shownLevel == null) {
     const real = state.workouts.filter((w) => !w.baseline).length;
-    if (!real) { markShown(); return; }
+    if (!real) return; // Intro kommt nach dem ersten Training
     busy = true;
     try { await intro(go); } finally { busy = false; }
     return;
   }
+  busy = true;
+  try { await recap(); } finally { busy = false; }
   const list = pending();
   if (!list.length) { syncSteps(); return; }
   busy = true;
@@ -301,7 +328,7 @@ function drawEmblem(ctx, cx, cy, r, t, sub) {
   ctx.font = `800 ${Math.round(r * 0.42)}px Archivo, sans-serif`;
   ctx.fillText(t === 5 ? '◆' : ['III', 'II', 'I'][sub], cx, cy + 2);
 }
-export async function shareCard(G = game()) {
+export async function shareCard(G = game(), weekTs = null) {
   try { await document.fonts.load('800 40px Archivo'); } catch { /* egal */ }
   const W = 1080, H = 1920;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -326,9 +353,9 @@ export async function shareCard(G = game()) {
   ctx.fillStyle = '#ededef'; ctx.font = '800 84px Archivo, sans-serif'; ctx.fillText(`Level ${G.L}`, W / 2, 840);
   ctx.fillStyle = acc; ctx.font = '600 46px -apple-system, system-ui, sans-serif'; ctx.fillText(G.title, W / 2, 910);
   // Woche
-  const ws = weekStart(Date.now()), wk = G.wk[ws] || {};
+  const ws = weekTs || weekStart(Date.now()), wk = G.wk[ws] || {};
   const stats = [[wk.sessions || 0, 'Trainings'], [wk.prs || 0, 'Rekorde'], [wk.ghosts || 0, 'Ghosts geschlagen']];
-  ctx.fillStyle = '#8b8b91'; ctx.font = '500 38px -apple-system, system-ui, sans-serif'; ctx.fillText('Diese Woche', W / 2, 1040);
+  ctx.fillStyle = '#8b8b91'; ctx.font = '500 38px -apple-system, system-ui, sans-serif'; ctx.fillText(weekTs ? 'Letzte Woche' : 'Diese Woche', W / 2, 1040);
   stats.forEach(([v, l], i) => {
     const x = 200 + i * 340;
     ctx.fillStyle = '#ededef'; ctx.font = '800 96px Archivo, sans-serif'; ctx.fillText(String(v), x, 1150);

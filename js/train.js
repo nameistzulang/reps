@@ -9,8 +9,8 @@ import { springPop, bump, celebrate } from './fx.js';
 import { playerCard, bindPlayer, questsCard, floatXP, ICO } from './rewards.js';
 import { duelCard } from './friends.js';
 import { mod } from './privacy.js';
-import { game, preview, beatsGhost, XP, dayFood } from './game.js';
-import { bodySVG } from './body.js';
+import { game, preview, beatsGhost, XP, dayFood, weekQuests } from './game.js';
+import { bodySVG, legsSVG } from './body.js';
 import { bestE1rm, setLoad, bwFactor } from './data.js';
 
 const I = {
@@ -57,6 +57,7 @@ export function home(el) {
       <div class="t">${next.name}</div>
       <div class="s">${next.items.length} Übungen, ${next.items.reduce((a, it) => a + it.sets, 0)} Sätze, etwa ${Math.max(20, Math.round(next.items.reduce((a, it) => a + it.sets, 0) * 2.3 / 5) * 5)} Minuten</div>
       <div class="list">${next.items.slice(0, 4).map((it) => getEx(it.exId).n.split(' – ')[0]).join(', ')}${next.items.length > 4 ? ' und mehr' : ''}</div>
+      ${questHint(next)}
       <button class="btn primary metal shimmer block" data-start="${next.id}">${raw(I.play)} Training starten</button>
     </div>` : html`<div class="hero"><div class="t">Leg los</div><div class="s">Erstell deinen ersten Plan, dann geht's los.</div><button class="btn primary block" id="new-plan2">Plan erstellen</button></div>`}
 
@@ -92,6 +93,14 @@ export function home(el) {
   bindPlayer(el, go);
   const fo = $('#fr-open'); if (fo) fo.onclick = () => go('/friends');
   $$('.board [data-fr]').forEach((r) => r.onclick = () => go('/friends'));
+}
+
+// Zahlt der nächste Plan auf eine offene Quest ein?
+function questHint(plan) {
+  if (!mod('game')) return '';
+  const q = weekQuests().list.find((x) => x.k === 'sets' && !x.done);
+  if (!q || !plan.items.some((it) => getEx(it.exId).p.includes(q.m))) return '';
+  return html`<div class="q-hint">${raw(ICO.bolt)}<span>Zählt für deine Quest: ${q.t}</span></div>`;
 }
 
 const histRow = (w) => {
@@ -522,7 +531,7 @@ function finishScreen() {
       <div><b data-count="${st.sets}">${st.sets}</b><span>Arbeitssätze</span></div>
       <div><b data-count="${Math.round(st.vol / 100) / 10}" data-dec="1">${fmt(st.vol / 1000, 1)}</b><span>Tonnen bewegt</span></div>
     </div>
-    <div class="fin-body vault"><div class="cap">Trainierte Muskeln</div>${raw(bodySVG(mcol))}</div>
+    <div class="fin-body vault"><div class="cap">Trainierte Muskeln</div>${raw(bodySVG(mcol))}<div class="onb-legs">${raw(legsSVG(mcol))}</div></div>
     ${prs.length ? html`<h2 style="text-align:left">Neue Rekorde</h2>${prs.map((p) => html`<div class="pr"><div class="medal"></div><div class="grow"><b>${p.name}</b><div class="muted small">Geschätztes Maximum ${fmt(p.e1rm, 1)} kg, vorher ${fmt(p.prev, 1)} kg</div></div></div>`)}` : ''}
     ${loose ? html`<label class="card row gap mt" style="text-align:left"><input type="checkbox" id="keep-loose" checked style="width:22px;height:22px"><span class="small">${loose} ${loose === 1 ? 'Satz ist' : 'Sätze sind'} eingetragen, aber nicht abgehakt. Trotzdem speichern</span></label>` : ''}
     ${changed ? html`<label class="card row gap" style="text-align:left"><input type="checkbox" id="upd-plan" style="width:22px;height:22px"><span class="small">Geänderte Übungen und Satzzahl in den Plan „${plan.name}“ übernehmen</span></label>` : ''}
