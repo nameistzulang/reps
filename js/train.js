@@ -8,6 +8,7 @@ import { go, CHEV, countUp } from './app.js';
 import { springPop, bump, celebrate } from './fx.js';
 import { playerCard, bindPlayer, questsCard, floatXP, ICO } from './rewards.js';
 import { duelCard } from './friends.js';
+import { newPlanSheet } from './templates.js';
 import { mod } from './privacy.js';
 import { game, preview, beatsGhost, XP, dayFood, weekQuests } from './game.js';
 import { bodySVG, legsSVG } from './body.js';
@@ -82,7 +83,7 @@ export function home(el) {
     ${W.length ? html`<h2>Verlauf ${W.length > 5 ? html`<button class="act" id="all-hist">Alle</button>` : ''}</h2>
       <div class="group">${W.slice(-5).reverse().map(histRow)}</div>` : ''}`;
 
-  const newPlan = () => { const p = { id: uid('p'), name: 'Neuer Plan', items: [] }; state.plans.push(p); save(); go('/plan/' + p.id); };
+  const newPlan = () => newPlanSheet(go);
   $('#new-plan').onclick = newPlan;
   const np2 = $('#new-plan2'); if (np2) np2.onclick = newPlan;
   $('#free').onclick = () => startWorkout(null);
@@ -240,7 +241,7 @@ function exBlock(it, i) {
   // Ghost: der nächste offene Satz tritt gegen denselben Satz vom letzten Mal an
   const gj = it.sets.findIndex((x) => !x.done && !x.warm && x.prev && x.prev.r);
   const gp = gj >= 0 ? it.sets[gj].prev : null;
-  const ghostTxt = gp ? (bwFactor(e) && !gp.w ? `${gp.r} Wdh.` : `${fmtW(gp.w)} kg × ${gp.r}`) : '';
+  const ghostTxt = gp ? (!gp.w ? `${gp.r} Wdh.` : `${fmtW(gp.w)} kg × ${gp.r}`) : '';
   return html`<section class="exb ${allDone ? 'done' : ''}" data-i="${i}">
     <div class="exb-h">${raw(thumb(e, { anim: true }))}
       <div class="meta" data-info="${i}"><div class="name">${e.n}</div>

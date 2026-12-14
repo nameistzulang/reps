@@ -909,3 +909,20 @@ html.locked #app, html.locked #splash { visibility: hidden; }
 .celeb .recap span { font-size: 12px; color: #a8a8ae; }
 .q-hint { display: flex; align-items: center; gap: 8px; margin: -8px 0 16px; font-size: 13.5px; color: var(--acc-ink); font-weight: 600; }
 .q-hint svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Plan-Vorlagen ---------- */
+.tpl-empty { width: 100%; border: 0; text-align: left; background: var(--graphite); border-radius: 18px; color: inherit; }
+.tpl-ico { width: 42px; height: 42px; border-radius: 14px; background: var(--acc); color: var(--on-acc); display: grid; place-items: center; font-size: 24px; font-weight: 500; flex: none; }
+.tpl-list { display: grid; gap: 10px; }
+.tpl { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; text-align: left; color: inherit; background: var(--graphite); border-radius: 20px; padding: 12px 14px; transition: transform .15s; }
+.tpl:active { transform: scale(.98); }
+.tpl .meta .name { font-weight: 650; font-size: 16px; }
+.tpl .meta .sub + .sub { margin-top: 2px; }
+.tpl-thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 62px; flex: none; }
+.tpl-thumbs .thumb { width: 100%; height: 29px; border-radius: 8px; }
+.tpl-thumbs .thumb:first-child { grid-column: 1 / -1; height: 34px; }
+.tpl-badge { display: inline-block; vertical-align: middle; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--acc); color: var(--on-acc); }
+.tpl-why { display: grid; gap: 12px; }
+.tpl-why div { display: flex; flex-direction: column; gap: 2px; }
+.tpl-why b { font-size: 15px; }
+.tpl-why span { color: var(--pewter); font-size: 14px; line-height: 1.45; }
