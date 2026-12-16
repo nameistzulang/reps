@@ -250,6 +250,7 @@ async function start() {
   document.addEventListener('touchstart', unlockAudio, { once: true, passive: true });
   document.addEventListener('click', unlockAudio, { once: true });
   render();
+  train.watchRest();
   const sp = $('#splash');
   if (sp) setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 700); }, 1200);
   if (needsOnboarding()) setTimeout(() => startOnboarding(() => render()), 1250);

@@ -59,10 +59,9 @@ const INC = { bar: 2.5, ez: 2.5, machine: 2.5, cable: 2.5, db: 2, kb: 4, body: 2
 export function exCfg(id) {
   const e = getEx(id);
   const iso = e.m === 'i' || ['abs', 'calves', 'forearms'].includes(e.p[0]);
-  const high = ['abs', 'calves', 'forearms'].includes(e.p[0]) || /Lateral|Seitheben|Reverse_Fly|Face_Pull/i.test(e.id);
   const def = {
-    rmin: high ? 10 : iso ? 8 : 6,
-    rmax: high ? 15 : iso ? 12 : 10,
+    rmin: 6, // 8er-Regel: 2 Arbeitssätze à 8 Wdh. → Gewicht hoch
+    rmax: 8,
     inc: INC[e.eq] ?? 2.5,
     rest: iso ? 75 : (state.settings.restSec || 90) + (e.m === 'c' && ['bar', 'machine'].includes(e.eq) ? 30 : 0),
   };

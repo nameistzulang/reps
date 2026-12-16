@@ -191,7 +191,7 @@ export function editCfg(id, after) {
   $('#c-ok', s).onclick = () => {
     const rmin = num($('#c-min', s).value), rmax = num($('#c-max', s).value), inc = num($('#c-inc', s).value), rest = num($('#c-rest', s).value);
     if (!rmin || !rmax || rmin > rmax) { toast('Wiederholungsbereich prüfen'); return; }
-    state.exSettings[id] = { rmin, rmax, inc: inc ?? cfg.inc, rest: rest ?? cfg.rest };
+    state.exSettings[id] = { ...(state.exSettings[id] || {}), rmin, rmax, inc: inc ?? cfg.inc, rest: rest ?? cfg.rest, incSet: true };
     save(); s.close(); after && after();
   };
 }

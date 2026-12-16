@@ -33,7 +33,7 @@ function defaults() {
   };
 }
 // Datenstand der App. Steigt er, wird vorher automatisch ein Schnappschuss der alten Daten abgelegt.
-export const APPV = 11;
+export const APPV = 12;
 
 // Oberkörper-Plan aus Bastis Whoop-Screenshots
 function seedPlan() {
@@ -118,6 +118,16 @@ function migrate(s) {
   s.food = { ...d.food, ...s.food };
   s.profile = { ...d.profile, ...s.profile };
   s.game = s.game || {};
+  // v12: 8er-Regel für alle Übungen (2 Arbeitssätze à 8 Wdh. → Gewicht hoch) und erster Satz = Aufwärmsatz
+  if ((s.appv || 10) < 12) {
+    for (const id of Object.keys(s.exSettings || {})) s.exSettings[id] = { ...s.exSettings[id], rmin: 6, rmax: 8 };
+    for (const w of s.workouts || []) for (const it of w.items || []) {
+      const sets = it.sets || [];
+      if (sets.length < 2 || sets.some((x) => x.warm)) continue;
+      const top = Math.max(...sets.map((x) => x.w || 0));
+      if ((sets[0].w || 0) < top) sets[0].warm = true; // war leichter: das war das Aufwärmen
+    }
+  }
   return s;
 }
 

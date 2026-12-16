@@ -205,9 +205,22 @@ export function suggestion(exId, tmpl) {
     if (minR >= cfg.rmax) return { w: 0, r: cfg.rmax + 1, kind: 'up', text: `Überall ${cfg.rmax}+ Wdh. geschafft. Zeit für Zusatzgewicht oder eine schwerere Variante.` };
     return { w: 0, r: minR + 1, kind: 'reps', text: `Heute eine Wiederholung mehr pro Satz. Ziel sind ${cfg.rmax}.` };
   }
+  // Wie viel war letztes Mal noch drin? (angetippt oder mehr Wdh. als das Ziel)
+  const rirs = atTop.map((s) => s.rir).filter((v) => v != null);
+  const rirAvg = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null;
+  const extra = minR - cfg.rmax;
+  const big = topW > 0 && minR >= cfg.rmax && (extra >= 2 || (rirAvg != null && rirAvg >= 2));
   if (minR >= cfg.rmax) {
-    const nw = topW + (cfg.inc || 2.5);
-    return { w: nw, r: cfg.rmin, kind: 'up', text: `Heute ${fmtW(nw)} kg${unit}. Letztes Mal hast du in jedem Satz ${cfg.rmax} Wdh. geschafft.` };
+    // Schritt pro Übung: wird beim ersten Mal abgefragt (0,5 / 1 / 2,5 / 5 kg) und dann gemerkt
+    const set = !!(state.exSettings[exId] && state.exSettings[exId].incSet);
+    const nw = set ? topW + cfg.inc * (big ? 2 : 1) : topW;
+    const luft = extra >= 2 ? `sogar ${minR} statt ${cfg.rmax} Wdh.` : `noch ${Math.round(rirAvg)} Wdh. im Tank`;
+    const text = big
+      ? (set ? `Da geht mehr: letztes Mal ${luft}. Heute ${fmtW(nw)} kg${unit}, ein doppelter Schritt.` : `Da geht mehr: letztes Mal ${luft}. Wie viel packst du drauf? Es wird der doppelte Schritt.`)
+      : set
+        ? `Heute ${fmtW(nw)} kg${unit}. Letztes Mal hast du in jedem Arbeitssatz ${cfg.rmax} Wdh. geschafft.`
+        : `${lastSets.length === 2 ? '2×' : 'Überall'} ${cfg.rmax} Wdh. geschafft. Wie viel packst du drauf?`;
+    return { w: nw, r: set ? cfg.rmin : cfg.rmax, kind: 'up', step: true, base: topW, inc: set ? cfg.inc : null, big, text };
   }
   if (minR < cfg.rmin) {
     // Zweimal hintereinander unter dem Bereich? → Gewicht runter

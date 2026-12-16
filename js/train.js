@@ -175,12 +175,20 @@ function buildItem(exId, nSets = 3, note = '', tmpl = null) {
   const prev = last ? last.sets : (tmpl || []);
   const sug = suggestion(exId, tmpl);
   const work = prev.filter((x) => !x.warm);
-  const sets = Array.from({ length: Math.max(nSets, 1) }, (_, i) => {
-    const pv = prev[i] || work.at(-1) || null;
-    const warm = !!(prev[i] && prev[i].warm);
-    const w = warm ? pv.w : (sug ? sug.w : pv ? pv.w : null);
-    const r = warm ? pv.r : (sug ? sug.r : pv ? pv.r : null);
-    return { r: r ?? null, w: w ?? null, done: false, warm, auto: true, prev: pv ? { r: pv.r, w: pv.w } : null };
+  const pWarm = prev.find((x) => x.warm) || null;
+  const n = Math.max(nSets, 1), hasWarm = n >= 2; // Regel: der erste Satz ist immer der Aufwärmsatz
+  const inc = exCfg(exId).inc || 2.5;
+  const topW = sug ? sug.w : work.length ? Math.max(...work.map((x) => x.w || 0)) : null;
+  const sets = Array.from({ length: n }, (_, i) => {
+    if (hasWarm && i === 0) {
+      const w = pWarm ? pWarm.w : topW ? Math.max(inc, Math.round((topW * 0.6) / inc) * inc) : topW;
+      const r = pWarm ? pWarm.r : topW != null ? 8 : null;
+      return { r, w: w ?? null, done: false, warm: true, auto: true, prev: pWarm ? { r: pWarm.r, w: pWarm.w } : null };
+    }
+    const pv = work[hasWarm ? i - 1 : i] || work.at(-1) || null;
+    const w = sug ? sug.w : pv ? pv.w : null;
+    const r = sug ? sug.r : pv ? pv.r : null;
+    return { r: r ?? null, w: w ?? null, done: false, warm: false, auto: true, prev: pv ? { r: pv.r, w: pv.w } : null };
   });
   return { id: uid('i'), exId, note, sets, tmpl, sug };
 }
@@ -248,7 +256,7 @@ function exBlock(it, i) {
         <div class="sub">${cfg.rmin === cfg.rmax ? cfg.rmin : cfg.rmin + '–' + cfg.rmax} Wdh.${perHand(e) ? ', kg pro Hantel' : ''}${it.note ? ', ' + it.note : ''}</div>
         ${li ? html`<div class="sub">Zuletzt ${fmtW(li.w)} kg × ${li.r}${other}</div>` : ''}</div>
       <button class="iconbtn plain" data-menu="${i}" aria-label="Optionen">${raw(I.dots)}</button></div>
-    ${sug ? html`<div class="tip ${sug.kind}">${raw(tipIcon)}<span>${sug.text}</span></div>` : ''}
+    ${sug ? html`<div class="tip ${sug.kind}">${raw(tipIcon)}<div class="tip-b"><span>${sug.text}</span>${sug.step ? html`<div class="steps" role="group" aria-label="Steigerung wählen">${STEPS.map((v) => html`<button class="${sug.inc === v ? 'on' : ''}" data-step="${v}" data-si="${i}">+${String(v).replace('.', ',')} kg</button>`)}</div>` : ''}</div></div>` : ''}
     <div class="sets">${it.sets.map((s, j) => {
       if (!s.warm) no++;
       return html`<div class="srow ${s.done ? 'done' : ''}" data-s="${j}">
@@ -299,6 +307,7 @@ function bindWorkout(el) {
     const i = +card.dataset.i, it = a.items[i];
     const t = ev.target.closest('button,[data-info]'); if (!t) return;
     const d = t.dataset;
+    if (d.step != null) return pickStep(i, +d.step);
     if (d.f) return openKeypad(i, +d.j, d.f);
     if (d.ok != null) return toggleSet(i, +d.ok);
     if (d.warm != null) { const s = it.sets[+d.warm]; s.warm = !s.warm; save(); rerCard(i); return; }
@@ -337,9 +346,11 @@ function toggleSet(i, j, fromKeypad = false) {
   const cfg = exCfg(it.exId);
   const restSec = s.warm ? Math.min(60, cfg.rest) : cfg.rest;
   const remaining = state.active.items.some((x) => x.sets.some((y) => !y.done));
-  state.active.rest = remaining ? { end: Date.now() + restSec * 1000, total: restSec, beeped: false } : null;
+  state.active.rest = remaining ? { end: Date.now() + restSec * 1000, total: restSec, beeped: false, ask: s.warm || s.r >= cfg.rmax + 2 ? null : { i, j } } : null;
   save();
+  const sl = $('#rest-slot'); if (sl) sl.innerHTML = ''; // neue Pause: Leiste frisch aufbauen
   renderRest();
+  if (!s.warm && s.w > 0 && s.r >= cfg.rmax + 2) setTimeout(() => moreWeight(i, j, `${s.r} statt ${cfg.rmax} Wdh.`), 700);
   if (!remaining) toast('Alle Sätze geschafft. Stark!');
   if (fromKeypad) {
     const nj = it.sets.findIndex((x, k) => k > j && !x.done);
@@ -431,6 +442,83 @@ function key(k) {
   if (b) { b.querySelector('b').textContent = buf === '' ? '–' : buf; b.classList.toggle('empty', buf === ''); }
 }
 
+// ---------- Steigerung wählen ----------
+const STEPS = [0.5, 1, 2.5, 5];
+function pickStep(i, v) {
+  const it = state.active.items[i];
+  state.exSettings[it.exId] = { ...(state.exSettings[it.exId] || {}), inc: v, incSet: true };
+  it.sug = suggestion(it.exId, it.tmpl);
+  if (it.sug) for (const s of it.sets) if (!s.warm && !s.done && s.auto) { s.w = it.sug.w; s.r = it.sug.r; }
+  save(); rerCard(i);
+  toast(`Gemerkt: +${String(v).replace('.', ',')} kg bei ${getEx(it.exId).n}`);
+}
+
+// ---------- Da geht mehr: Vorschlag mit Hantel-Animation ----------
+function moreWeight(i, j, why) {
+  const a = state.active; if (!a) return;
+  const it = a.items[i]; if (!it) return;
+  const cfg = exCfg(it.exId), s = it.sets[j];
+  const open = it.sets.filter((x) => !x.done && !x.warm);
+  const nw = Math.round(((s.w || 0) + cfg.inc) * 100) / 100;
+  document.querySelector('.more-pop')?.remove();
+  const el = document.createElement('div');
+  el.className = 'more-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Da geht mehr');
+  el.innerHTML = String(html`<div class="mp-card">
+    <svg class="mp-bar" viewBox="0 0 220 70" aria-hidden="true"><rect x="6" y="32" width="208" height="6" rx="3" class="b"/>
+      <rect x="52" y="10" width="13" height="50" rx="3" class="p"/><rect x="155" y="10" width="13" height="50" rx="3" class="p"/>
+      <rect x="38" y="14" width="11" height="42" rx="3" class="n l"/><rect x="171" y="14" width="11" height="42" rx="3" class="n r"/></svg>
+    <h2>Da geht mehr</h2><p>${why}. ${open.length ? html`Willst du die nächsten Sätze mit <b>${String(nw).replace('.', ',')} kg</b> machen?` : 'Beim nächsten Training geht das Gewicht hoch, ist gemerkt.'}</p>
+    <div class="mp-b">${open.length ? html`<button class="btn" id="mp-no">Lieber nicht</button><button class="btn primary" id="mp-yes">Ja, +${String(cfg.inc).replace('.', ',')} kg</button>` : html`<button class="btn primary block" id="mp-no">Stark</button>`}</div></div>`);
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  try { navigator.vibrate && navigator.vibrate([15, 30, 15]); } catch { /* egal */ }
+  const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 300); };
+  el.querySelector('#mp-no').onclick = close;
+  const yes = el.querySelector('#mp-yes');
+  if (yes) yes.onclick = () => {
+    for (const x of open) { x.w = nw; x.auto = false; }
+    save(); rerCard(i); close();
+    toast(`Nächste Sätze: ${String(nw).replace('.', ',')} kg`);
+  };
+  setTimeout(() => { if (el.isConnected && !yes) close(); }, 6000);
+}
+
+// ---------- Pause vorbei: Pop-up, egal wo du in der App bist ----------
+function nextSetInfo() {
+  for (const it of state.active.items) {
+    const j = it.sets.findIndex((s) => !s.done);
+    if (j < 0) continue;
+    const s = it.sets[j], no = it.sets.slice(0, j + 1).filter((x) => !x.warm).length;
+    const what = s.warm ? 'Aufwärmsatz' : `Satz ${no}`;
+    const load = s.w ? `${String(s.w).replace('.', ',')} kg × ${s.r ?? '–'}` : `${s.r ?? '–'} Wdh.`;
+    return { name: getEx(it.exId).n, what, load };
+  }
+  return null;
+}
+function restDone() {
+  const r = state.active && state.active.rest;
+  if (!r || Date.now() < r.end || r.popped) return;
+  if (Date.now() - r.end > 15 * 60000) { r.popped = true; save(); return; } // viel zu alt
+  r.popped = true; r.beeped = true; save();
+  beep(3);
+  const nx = nextSetInfo();
+  document.querySelector('.rest-pop')?.remove();
+  const el = document.createElement('div');
+  el.className = 'rest-pop'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Pause vorbei');
+  el.innerHTML = String(html`<div class="rp-card"><div class="rp-ic">${raw(I.check)}</div><h2>Pause vorbei</h2>
+    ${nx ? html`<p class="rp-n">${nx.name}</p><p class="rp-s">${nx.what}: <b>${nx.load}</b></p>` : ''}
+    <button class="btn primary block" id="rp-go">Los geht's</button></div>`);
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); if (location.hash !== '#/workout') go('/workout'); };
+  el.querySelector('#rp-go').onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+}
+export function watchRest() {
+  setInterval(restDone, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) restDone(); });
+}
+
 // ---------- Pause ----------
 function renderRest() {
   const slot = $('#rest-slot');
@@ -439,8 +527,8 @@ function renderRest() {
   const kr = $('#kp-rest');
   if (!r || location.hash !== '#/workout') { slot.innerHTML = ''; if (kr) kr.textContent = ''; return; }
   const left = Math.ceil((r.end - Date.now()) / 1000);
-  if (left <= 0 && !r.beeped) { r.beeped = true; save(); beep(3); }
-  if (left < -20) { state.active.rest = null; save(); slot.innerHTML = ''; return; }
+  if (left <= 0) restDone();
+  if (left < -20 && r.popped) { state.active.rest = null; save(); slot.innerHTML = ''; return; }
   const C = 2 * Math.PI * 19;
   if (!slot.firstElementChild) {
     slot.innerHTML = `<div class="rest"><svg class="ring" viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="fg" id="r-fg" cx="23" cy="23" r="19" stroke-dasharray="${C}"/></svg>
@@ -448,6 +536,19 @@ function renderRest() {
     $('#r-m').onclick = () => { r.end -= 15000; save(); renderRest(); };
     $('#r-p').onclick = () => { r.end += 15000; r.total += 15; r.beeped = false; save(); renderRest(); };
     $('#r-x').onclick = () => { state.active.rest = null; save(); renderRest(); };
+    if (r.ask) {
+      const q = document.createElement('div');
+      q.className = 'rir'; q.id = 'rir';
+      q.innerHTML = `<span>Wie viele wären noch gegangen?</span><div>${[0, 1, 2, 3].map((v) => `<button data-rir="${v}">${v === 3 ? '3+' : v}</button>`).join('')}</div>`;
+      slot.appendChild(q);
+      q.onclick = (ev) => {
+        const b = ev.target.closest('[data-rir]'); if (!b || !r.ask) return;
+        const v = +b.dataset.rir, { i, j } = r.ask, set = state.active.items[i] && state.active.items[i].sets[j];
+        r.ask = null; if (set) set.rir = v; save();
+        q.innerHTML = '<span>Gemerkt</span>'; setTimeout(() => q.remove(), 900);
+        if (set && v >= 2 && set.w > 0) setTimeout(() => moreWeight(i, j, v === 3 ? '3 oder mehr Wdh. im Tank' : '2 Wdh. im Tank'), 400);
+      };
+    }
   }
   const box = slot.firstElementChild;
   box.classList.toggle('over', left <= 0);
@@ -480,7 +581,7 @@ function finishScreen() {
   let keepLoose = true;
   const build = () => {
     const items = a.items.map((it) => ({ exId: it.exId, note: it.note,
-      sets: it.sets.filter((s) => s.done || (keepLoose && !s.auto && s.r)).map(({ r, w, warm }) => ({ r, w: w || 0, warm, done: true })) })).filter((it) => it.sets.length);
+      sets: it.sets.filter((s) => s.done || (keepLoose && !s.auto && s.r)).map(({ r, w, warm, rir }) => ({ r, w: w || 0, warm, done: true, ...(rir != null ? { rir } : {}) })) })).filter((it) => it.sets.length);
     return { id: a.id, planId: a.planId, name: a.name, start: a.start, end: Date.now(), bw: a.bw, items };
   };
   const w0 = build();
