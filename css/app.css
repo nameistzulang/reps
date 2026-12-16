@@ -985,3 +985,11 @@ body.kp-open .rir { display: none; }
 .more-pop.in .mp-bar { animation: lift 1.1s .9s ease-in-out both; }
 @keyframes lift { 0%, 100% { transform: none; } 45% { transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .mp-card, .more-pop.in .mp-bar, .more-pop.in .mp-bar .n { animation: none !important; transition: none; } }
+
+/* Pause-Mitteilung (ntfy) */
+.nt-card { display: flex; flex-direction: column; gap: 10px; }
+.nt-step { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+.nt-step b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--iron); color: var(--p); }
+.nt-step a { color: var(--acc-ink); font-weight: 600; }
+.nt-topic { display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--iron); }
+.nt-topic code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; user-select: all; -webkit-user-select: all; }

@@ -12,6 +12,7 @@ import { newPlanSheet } from './templates.js';
 import { mod } from './privacy.js';
 import { game, preview, beatsGhost, XP, dayFood, weekQuests } from './game.js';
 import { bodySVG, legsSVG } from './body.js';
+import { scheduleRest, cancelRest } from './notify.js';
 import { bestE1rm, setLoad, bwFactor } from './data.js';
 
 const I = {
@@ -300,7 +301,7 @@ function bindWorkout(el) {
   $('#finish').onclick = () => { closeKeypad(); finishScreen(); };
   $('#addex').onclick = () => pickExercises((ids) => { ids.forEach((id) => a.items.push(buildItem(id, 3))); save(); workout(el); });
   $('#discard').onclick = async () => {
-    if (await confirmSheet('Training verwerfen?', 'Alle Sätze dieses Trainings gehen verloren.', 'Verwerfen', true)) { closeKeypad(); state.active = null; save(); go('/train'); }
+    if (await confirmSheet('Training verwerfen?', 'Alle Sätze dieses Trainings gehen verloren.', 'Verwerfen', true)) { closeKeypad(); cancelRest(); state.active = null; save(); go('/train'); }
   };
   $('#exlist').addEventListener('click', (ev) => {
     const card = ev.target.closest('.exb'); if (!card) return;
@@ -349,6 +350,7 @@ function toggleSet(i, j, fromKeypad = false) {
   state.active.rest = remaining ? { end: Date.now() + restSec * 1000, total: restSec, beeped: false, ask: s.warm || s.r >= cfg.rmax + 2 ? null : { i, j } } : null;
   save();
   const sl = $('#rest-slot'); if (sl) sl.innerHTML = ''; // neue Pause: Leiste frisch aufbauen
+  if (state.active.rest) scheduleRest(state.active.rest.end, restText()); else cancelRest();
   renderRest();
   if (!s.warm && s.w > 0 && s.r >= cfg.rmax + 2) setTimeout(() => moreWeight(i, j, `${s.r} statt ${cfg.rmax} Wdh.`), 700);
   if (!remaining) toast('Alle Sätze geschafft. Stark!');
@@ -495,11 +497,16 @@ function nextSetInfo() {
   }
   return null;
 }
+function restText() {
+  const nx = nextSetInfo();
+  return nx ? `${nx.name}, ${nx.what}: ${nx.load}` : 'Weiter geht\'s mit dem nächsten Satz.';
+}
 function restDone() {
   const r = state.active && state.active.rest;
   if (!r || Date.now() < r.end || r.popped) return;
   if (Date.now() - r.end > 15 * 60000) { r.popped = true; save(); return; } // viel zu alt
   r.popped = true; r.beeped = true; save(); // bewusst ohne Ton
+  if (!document.hidden) cancelRest(); // App ist offen: keine zweite Mitteilung über ntfy
   const nx = nextSetInfo();
   document.querySelector('.rest-pop')?.remove();
   const el = document.createElement('div');
@@ -532,9 +539,9 @@ function renderRest() {
   if (!slot.firstElementChild) {
     slot.innerHTML = `<div class="rest"><svg class="ring" viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="fg" id="r-fg" cx="23" cy="23" r="19" stroke-dasharray="${C}"/></svg>
       <div class="t" id="rt"></div><button class="btn small" id="r-m">−15</button><button class="btn small" id="r-p">+15</button><button class="btn small primary" id="r-x">Weiter</button></div>`;
-    $('#r-m').onclick = () => { r.end -= 15000; save(); renderRest(); };
-    $('#r-p').onclick = () => { r.end += 15000; r.total += 15; r.beeped = false; r.popped = false; save(); renderRest(); };
-    $('#r-x').onclick = () => { state.active.rest = null; save(); renderRest(); };
+    $('#r-m').onclick = () => { r.end -= 15000; save(); scheduleRest(r.end, restText()); renderRest(); };
+    $('#r-p').onclick = () => { r.end += 15000; r.total += 15; r.beeped = false; r.popped = false; save(); scheduleRest(r.end, restText()); renderRest(); };
+    $('#r-x').onclick = () => { cancelRest(); state.active.rest = null; save(); renderRest(); };
     if (r.ask) {
       const q = document.createElement('div');
       q.className = 'rir'; q.id = 'rir';
@@ -585,7 +592,7 @@ function finishScreen() {
   };
   const w0 = build();
   if (!w0.items.length && !loose) {
-    confirmSheet('Noch kein Satz abgehakt', 'Training ohne Sätze verwerfen?', 'Verwerfen', true).then((ok) => { if (ok) { state.active = null; save(); go('/train'); } });
+    confirmSheet('Noch kein Satz abgehakt', 'Training ohne Sätze verwerfen?', 'Verwerfen', true).then((ok) => { if (ok) { cancelRest(); state.active = null; save(); go('/train'); } });
     return;
   }
   const stats = (w) => {
@@ -652,6 +659,7 @@ function finishScreen() {
     }
     state.workouts.push(w);
     state.workouts.sort((x, y) => x.start - y.start);
+    cancelRest();
     state.active = null;
     save(true);
     s.close();

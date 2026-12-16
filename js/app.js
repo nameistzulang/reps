@@ -2,6 +2,7 @@ import { state, load, save, exportBackup, importBackup, resetAll, currentBW, set
 import { loadExercises } from './data.js';
 import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDur, lineChart, keyToDate, unlockAudio } from './util.js';
 import * as train from './train.js';
+import { notifyOn, notifyCfg, ensureTopic, testNotify } from './notify.js';
 import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';
@@ -134,6 +135,17 @@ function more(el) {
       <div class="small muted mb mt">Richtwerte für die Kraft-Balance</div>
       <div class="seg" id="sex-seg"><button data-v="m" class="${s.sex === 'm' ? 'on' : ''}">Männlich</button><button data-v="w" class="${s.sex === 'w' ? 'on' : ''}">Weiblich</button></div>
     </div>
+    <div class="group">
+      <label class="li"><div class="meta"><div class="name">Mitteilung, wenn die Pause vorbei ist</div><div class="sub">Auch wenn du gerade in einer anderen App bist</div></div><input type="checkbox" class="switch" id="nt-sw" ${notifyOn() ? 'checked' : ''}></label>
+    </div>
+    ${notifyOn() ? html`<div class="card nt-card">
+      <div class="nt-step"><b>1</b><span>Lade die kostenlose App <a href="https://apps.apple.com/app/id1625396347" target="_blank" rel="noopener">ntfy</a> aus dem App Store und erlaube Mitteilungen.</span></div>
+      <div class="nt-step"><b>2</b><span>Tipp in ntfy auf das Plus und trag dieses Thema ein:</span></div>
+      <div class="nt-topic"><code id="nt-t">${notifyCfg().topic}</code><button class="btn small" id="nt-copy">Kopieren</button></div>
+      <div class="nt-step"><b>3</b><span>Teste es. Danach kommt die Mitteilung von allein, sobald eine Pause endet und REPS nicht offen ist.</span></div>
+      <button class="btn block" id="nt-test">Test-Mitteilung senden</button>
+      <p class="dim small" style="margin:10px 0 0">Ohne Ton: iPhone-Einstellungen, Mitteilungen, ntfy, Töne aus.</p>
+    </div>` : ''}
 
     <h2>Module</h2>
     <div class="group">${MODS.map(([k, n, d]) => html`<label class="li"><div class="meta"><div class="name">${n}</div><div class="sub">${d}</div></div><input type="checkbox" class="switch" data-mod="${k}" ${mod(k) ? 'checked' : ''}></label>`)}</div>
@@ -141,7 +153,7 @@ function more(el) {
 
     <h2>Privatsphäre</h2>
     <div class="card privacy"><b>Deine Daten gehören dir.</b>
-      <p class="muted small" style="margin:6px 0 0;line-height:1.5">Kein Konto, keine Cloud, kein Tracking. Alles liegt nur auf diesem iPhone. Ins Internet gehen nur Suchbegriffe und Barcodes an Open Food Facts. Freunde sehen nur, was in deinem Code steht.</p></div>
+      <p class="muted small" style="margin:6px 0 0;line-height:1.5">Kein Konto, keine Cloud, kein Tracking. Alles liegt nur auf diesem iPhone. Ins Internet gehen nur Suchbegriffe und Barcodes an Open Food Facts${notifyOn() ? ' und für die Pause-Mitteilung die nächste Übung an ntfy.sh' : ''}. Freunde sehen nur, was in deinem Code steht.</p></div>
     <div class="group">
       <label class="li"><div class="meta"><div class="name">App-Sperre mit PIN</div><div class="sub">Schützt Fotos, Gewicht und Ernährung vor neugierigen Blicken</div></div><input type="checkbox" class="switch" id="pin-sw" ${lockOn() ? 'checked' : ''}></label>
     </div>
@@ -166,6 +178,12 @@ function more(el) {
   $('#pf-onb').onclick = () => startOnboarding(() => go('/train'));
   $('#pf-h').onchange = (e) => { state.profile.height = num(e.target.value); save(); };
   $('#pf-a').onchange = (e) => { state.profile.age = num(e.target.value); save(); };
+  $('#nt-sw').onchange = (e) => {
+    if (e.target.checked) ensureTopic();
+    state.settings.ntfy = { ...notifyCfg(), on: e.target.checked }; save(); more(el);
+  };
+  if ($('#nt-copy')) $('#nt-copy').onclick = async () => { try { await navigator.clipboard.writeText(notifyCfg().topic); toast('Thema kopiert'); } catch { toast('Halte das Thema gedrückt zum Kopieren'); } };
+  if ($('#nt-test')) $('#nt-test').onclick = () => { testNotify(); toast('Test gesendet'); };
   $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
   let autoTaps = [];
   $$('#theme-seg button').forEach((b) => b.onclick = (ev) => {
