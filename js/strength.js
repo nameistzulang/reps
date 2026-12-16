@@ -160,6 +160,29 @@ export function weeklySets(weeks = 4) {
   for (const k of Object.keys(out)) out[k] /= effWeeks;
   return out;
 }
+// Sätze pro Muskelgruppe: jeder Arbeitssatz zählt einmal für jede Gruppe, die die Übung trifft
+// (Hauptmuskel voll, nur Nebenmuskel halb). So ergeben Latzug + Rudern zusammen die Rücken-Sätze.
+export function weeklyGroupSets(groups, weeks = 4) {
+  const since = weekStart(Date.now()) - (weeks - 1) * 7 * DAY;
+  const realW = state.workouts.filter((w) => !w.baseline);
+  const firstWorkout = realW.length ? weekStart(realW[0].start) : Date.now();
+  const effWeeks = Math.max(1, Math.min(weeks, Math.round((Date.now() - Math.max(since, firstWorkout)) / (7 * DAY)) || 1));
+  const out = {};
+  for (const w of state.workouts) {
+    if (w.start < since || w.baseline) continue;
+    for (const it of w.items) {
+      const e = getEx(it.exId);
+      const n = it.sets.filter((s) => s.done && !s.warm).length;
+      if (!n) continue;
+      for (const [name, keys] of groups) {
+        if (e.p.some((m) => keys.includes(m))) out[name] = (out[name] || 0) + n;
+        else if (e.s.some((m) => keys.includes(m))) out[name] = (out[name] || 0) + n * 0.5;
+      }
+    }
+  }
+  for (const k of Object.keys(out)) out[k] /= effWeeks;
+  return out;
+}
 export function volumeColor(sets) {
   if (!sets) return null;
   if (sets < 5) return 'bad';

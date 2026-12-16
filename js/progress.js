@@ -1,7 +1,7 @@
 // Fortschritt: Körperkarte (Kraft-Balance / Volumen), Vergleiche, Charts, Fortschrittsfotos
 import { state, save, currentBW, putPhoto, getPhoto, delPhoto } from './store.js';
 import { getEx, MUSCLES, sessionsFor, bestE1rm } from './data.js';
-import { muscleStrength, strengthColor, balancePairs, weeklySets, volumeColor, recommendFor, TIPS, STRENGTH_MUSCLES, LEVEL } from './strength.js';
+import { muscleStrength, strengthColor, balancePairs, weeklySets, weeklyGroupSets, volumeColor, recommendFor, TIPS, STRENGTH_MUSCLES, LEVEL } from './strength.js';
 import { bodySVG, legsSVG, MINI_BOX } from './body.js';
 import { $, $$, html, raw, sheet, toast, fmt, fmtDate, lineChart, uid, todayKey, keyToDate, fileToDataURL, confirmSheet } from './util.js';
 import { thumb } from './exlib.js';
@@ -29,6 +29,7 @@ export function render(el) {
   const bw = currentBW();
   const ms = muscleStrength();
   const vs = weeklySets(4);
+  const gs = weeklyGroupSets(BODY_GROUPS, 4);
   const colors = colorsFor(ms, vs);
   const hasStrength = Object.keys(ms.muscles).length > 0;
   const trained = [...new Set(state.workouts.flatMap((w) => w.items.map((it) => it.exId)))];
@@ -40,8 +41,7 @@ export function render(el) {
       const v = keys.map((k) => ms.muscles[k]).filter(Boolean);
       if (v.length) { val = v.reduce((a, b) => a + b.rel, 0) / v.length; col = strengthColor(val); }
     } else {
-      const v = keys.map((k) => vs[k] || 0);
-      val = Math.max(...v); col = volumeColor(val);
+      val = gs[name] || 0; col = volumeColor(val);
     }
     const mini = {}; keys.forEach((k) => { mini[k] = col || 'hl'; });
     return { name, keys, val, col, mini };
@@ -54,7 +54,7 @@ export function render(el) {
 
   el.innerHTML = html`
     <h1>Fortschritt</h1>
-    <p class="page-sub">${mode === 'ranks' ? 'Wie stark jeder Muskel ist, relativ zu deinem Körpergewicht' : mode === 'strength' ? 'Welche Muskeln im Vergleich hinterherhängen' : 'Wie viel du jeden Muskel trainierst'}</p>
+    <p class="page-sub">${mode === 'ranks' ? 'Wie stark jeder Muskel ist, relativ zu deinem Körpergewicht' : mode === 'strength' ? 'Welche Muskeln im Vergleich hinterherhängen' : 'Arbeitssätze pro Woche, Schnitt der letzten 4 Wochen. Aufwärmsätze zählen nicht.'}</p>
     ${bw ? '' : html`<div class="card"><b>Körpergewicht fehlt</b><p class="muted small">Die Kraft-Balance vergleicht deine Gewichte mit deinem Körpergewicht.</p><button class="btn primary small mt" id="bw-now">Gewicht eintragen</button></div>`}
     <div class="seg" id="mode">
       <button data-m="ranks" class="${mode === 'ranks' ? 'on' : ''}">Ränge</button>
