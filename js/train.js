@@ -2,7 +2,7 @@
 import { state, save, currentBW } from './store.js';
 import { getEx, exCfg, sessionsFor, perHand, e1rm, lastInfo } from './data.js';
 import { suggestion, prsIn } from './strength.js';
-import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDate, fmtDur, fmtMin, uid, weekStart, beep } from './util.js';
+import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDate, fmtDur, fmtMin, uid, weekStart } from './util.js';
 import { thumb, pickExercises, editCfg } from './exlib.js';
 import { go, CHEV, countUp } from './app.js';
 import { springPop, bump, celebrate } from './fx.js';
@@ -499,8 +499,7 @@ function restDone() {
   const r = state.active && state.active.rest;
   if (!r || Date.now() < r.end || r.popped) return;
   if (Date.now() - r.end > 15 * 60000) { r.popped = true; save(); return; } // viel zu alt
-  r.popped = true; r.beeped = true; save();
-  beep(3);
+  r.popped = true; r.beeped = true; save(); // bewusst ohne Ton
   const nx = nextSetInfo();
   document.querySelector('.rest-pop')?.remove();
   const el = document.createElement('div');
@@ -534,7 +533,7 @@ function renderRest() {
     slot.innerHTML = `<div class="rest"><svg class="ring" viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="fg" id="r-fg" cx="23" cy="23" r="19" stroke-dasharray="${C}"/></svg>
       <div class="t" id="rt"></div><button class="btn small" id="r-m">−15</button><button class="btn small" id="r-p">+15</button><button class="btn small primary" id="r-x">Weiter</button></div>`;
     $('#r-m').onclick = () => { r.end -= 15000; save(); renderRest(); };
-    $('#r-p').onclick = () => { r.end += 15000; r.total += 15; r.beeped = false; save(); renderRest(); };
+    $('#r-p').onclick = () => { r.end += 15000; r.total += 15; r.beeped = false; r.popped = false; save(); renderRest(); };
     $('#r-x').onclick = () => { state.active.rest = null; save(); renderRest(); };
     if (r.ask) {
       const q = document.createElement('div');
