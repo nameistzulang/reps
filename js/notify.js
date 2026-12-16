@@ -21,12 +21,18 @@ export function ensureTopic() {
   return n.topic;
 }
 
-// "Einfache" Anfragen ohne Vorab-Prüfung: Text als Body, Rest als Parameter
-function send(path, params, body) {
+// Einfache Anfragen (Text als Body, Rest als Parameter): ntfy erlaubt CORS, also ist die Antwort lesbar
+async function send(path, params, body) {
+  const q = params ? '?' + new URLSearchParams(params) : '';
   try {
-    const q = params ? '?' + new URLSearchParams(params) : '';
-    fetch(HOST + path + q, { method: body == null ? 'GET' : 'POST', body: body ?? undefined, mode: 'no-cors', keepalive: true }).catch(() => {});
-  } catch { /* offline: dann eben keine Mitteilung */ }
+    const r = await fetch(HOST + path + q, { method: body == null ? 'GET' : 'POST', body: body ?? undefined });
+    if (r.ok) return { ok: true, status: r.status };
+    let msg = '';
+    try { msg = (await r.json()).error || ''; } catch { /* kein JSON */ }
+    return { ok: false, status: r.status, msg };
+  } catch (e) {
+    return { ok: false, status: 0, msg: String(e && e.message || e) };
+  }
 }
 
 const seq = () => 'pause-' + (state.active ? state.active.id : 'x');
@@ -43,7 +49,8 @@ export function cancelRest() {
   send(`${notifyCfg().topic}/${seq()}/delete`);
 }
 
-export function testNotify() {
-  const t = notifyCfg().topic; if (!t) return;
-  send(t, { title: 'REPS' }, 'So sieht deine Pause-Mitteilung aus.');
+export async function testNotify() {
+  const t = notifyCfg().topic;
+  if (!t) return { ok: false, status: 0, msg: 'Kein Thema' };
+  return send(t, { title: 'REPS' }, 'So sieht deine Pause-Mitteilung aus.');
 }

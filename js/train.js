@@ -329,6 +329,7 @@ function toggleSet(i, j, fromKeypad = false) {
   if (!s.r) { toast('Wiederholungen eintragen'); openKeypad(i, j, 'r'); return; }
   if (s.w == null) s.w = 0;
   s.done = true;
+  state.active.lastI = i; // aktuelle Übung merken: dort geht's nach der Pause weiter
   const e = getEx(it.exId), bw = state.active.bw;
   s.gw = !s.warm && beatsGhost(e, s, s.prev, bw);
   // Live-Rekord: geschätztes Maximum über allem, was es je gab (einmal pro Übung)
@@ -487,13 +488,16 @@ function moreWeight(i, j, why) {
 
 // ---------- Pause vorbei: Pop-up, egal wo du in der App bist ----------
 function nextSetInfo() {
-  for (const it of state.active.items) {
+  // Erst die Übung, bei der du gerade bist, dann die danach (nicht einfach die erste offene von oben)
+  const items = state.active.items, n = items.length, from = Math.min(Math.max(state.active.lastI ?? 0, 0), Math.max(n - 1, 0));
+  for (let k = 0; k < n; k++) {
+    const idx = (from + k) % n, it = items[idx];
     const j = it.sets.findIndex((s) => !s.done);
     if (j < 0) continue;
     const s = it.sets[j], no = it.sets.slice(0, j + 1).filter((x) => !x.warm).length;
     const what = s.warm ? 'Aufwärmsatz' : `Satz ${no}`;
     const load = s.w ? `${String(s.w).replace('.', ',')} kg × ${s.r ?? '–'}` : `${s.r ?? '–'} Wdh.`;
-    return { name: getEx(it.exId).n, what, load };
+    return { name: getEx(it.exId).n, what, load, idx, j };
   }
   return null;
 }
@@ -516,7 +520,12 @@ function restDone() {
     <button class="btn primary block" id="rp-go">Los geht's</button></div>`);
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));
-  const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); if (location.hash !== '#/workout') go('/workout'); };
+  const close = () => {
+    el.classList.remove('in'); setTimeout(() => el.remove(), 250);
+    if (location.hash !== '#/workout') go('/workout');
+    // zur aktuellen Übung springen
+    if (nx) setTimeout(() => { const row = document.querySelector(`#exlist .exb[data-i="${nx.idx}"] .srow[data-s="${nx.j}"]`); if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);
+  };
   el.querySelector('#rp-go').onclick = close;
   el.onclick = (ev) => { if (ev.target === el) close(); };
 }

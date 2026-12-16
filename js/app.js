@@ -144,6 +144,7 @@ function more(el) {
       <div class="nt-topic"><code id="nt-t">${notifyCfg().topic}</code><button class="btn small" id="nt-copy">Kopieren</button></div>
       <div class="nt-step"><b>3</b><span>Teste es. Danach kommt die Mitteilung von allein, sobald eine Pause endet und REPS nicht offen ist.</span></div>
       <button class="btn block" id="nt-test">Test-Mitteilung senden</button>
+      <p class="small nt-res" id="nt-res" role="status"></p>
       <p class="dim small" style="margin:10px 0 0">Ohne Ton: iPhone-Einstellungen, Mitteilungen, ntfy, Töne aus.</p>
     </div>` : ''}
 
@@ -183,7 +184,16 @@ function more(el) {
     state.settings.ntfy = { ...notifyCfg(), on: e.target.checked }; save(); more(el);
   };
   if ($('#nt-copy')) $('#nt-copy').onclick = async () => { try { await navigator.clipboard.writeText(notifyCfg().topic); toast('Thema kopiert'); } catch { toast('Halte das Thema gedrückt zum Kopieren'); } };
-  if ($('#nt-test')) $('#nt-test').onclick = () => { testNotify(); toast('Test gesendet'); };
+  if ($('#nt-test')) $('#nt-test').onclick = async (ev) => {
+    const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Sende …';
+    const r = await testNotify();
+    btn.disabled = false; btn.textContent = 'Test-Mitteilung senden';
+    const why = r.ok ? 'Bei ntfy angekommen. Kommt kein Banner, prüf in ntfy das Thema und ob Mitteilungen erlaubt sind.'
+      : r.status === 429 ? 'ntfy hat abgelehnt: Tageslimit für dein Netz erreicht. Probier es im WLAN noch mal.'
+      : r.status === 0 ? `Keine Verbindung zu ntfy.sh (${r.msg}).`
+      : `ntfy hat abgelehnt (${r.status}${r.msg ? ': ' + r.msg : ''}).`;
+    $('#nt-res').textContent = why; $('#nt-res').className = 'small nt-res ' + (r.ok ? 'ok' : 'bad');
+  };
   $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
   let autoTaps = [];
   $$('#theme-seg button').forEach((b) => b.onclick = (ev) => {

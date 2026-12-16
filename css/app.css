@@ -993,3 +993,4 @@ body.kp-open .rir { display: none; }
 .nt-step a { color: var(--acc-ink); font-weight: 600; }
 .nt-topic { display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--iron); }
 .nt-topic code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; user-select: all; -webkit-user-select: all; }
+.nt-res { margin: 0; line-height: 1.45; } .nt-res:empty { display: none; } .nt-res.ok { color: var(--p); } .nt-res.bad { color: var(--red); }
