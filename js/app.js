@@ -3,6 +3,7 @@ import { loadExercises } from './data.js';
 import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDur, lineChart, keyToDate, unlockAudio } from './util.js';
 import * as train from './train.js';
 import { notifyOn, notifyCfg, ensureTopic, testNotify } from './notify.js';
+const APP_BUILD = 21;
 import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';
@@ -169,6 +170,7 @@ function more(el) {
 
     <h2>App</h2>
     <div class="card small muted" style="line-height:1.55">
+      <div class="mb" style="color:var(--p)">Version ${APP_BUILD}</div>
       In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Danach startet REPS im Vollbild und läuft auch offline im Gym.
       <div class="mt dim">Übungen und Bilder: free-exercise-db (Public Domain). Lebensmittel: Open Food Facts (ODbL). Kraft-Richtwerte sind Durchschnittswerte zur Orientierung.</div>
     </div>
@@ -186,7 +188,8 @@ function more(el) {
   if ($('#nt-copy')) $('#nt-copy').onclick = async () => { try { await navigator.clipboard.writeText(notifyCfg().topic); toast('Thema kopiert'); } catch { toast('Halte das Thema gedrückt zum Kopieren'); } };
   if ($('#nt-test')) $('#nt-test').onclick = async (ev) => {
     const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Sende …';
-    const r = await testNotify();
+    let r;
+    try { r = (await testNotify()) || { ok: false, status: 0, msg: 'alte Version geladen' }; } catch (e) { r = { ok: false, status: 0, msg: String(e && e.message || e) }; }
     btn.disabled = false; btn.textContent = 'Test-Mitteilung senden';
     const why = r.ok ? 'Bei ntfy angekommen. Kommt kein Banner, prüf in ntfy das Thema und ob Mitteilungen erlaubt sind.'
       : r.status === 429 ? 'ntfy hat abgelehnt: Tageslimit für dein Netz erreicht. Probier es im WLAN noch mal.'
@@ -287,7 +290,10 @@ async function start() {
     const had = !!navigator.serviceWorker.controller;
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Wenn du REPS wieder öffnest (ohne es ganz zu schließen): nach einer neuen Version schauen
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
   }
 }
 window.REPS = { state, save };
