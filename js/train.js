@@ -186,10 +186,11 @@ function buildItem(exId, nSets = 3, note = '', tmpl = null) {
       const r = pWarm ? pWarm.r : topW != null ? 8 : null;
       return { r, w: w ?? null, done: false, warm: true, auto: true, prev: pWarm ? { r: pWarm.r, w: pWarm.w } : null };
     }
-    const pv = work[hasWarm ? i - 1 : i] || work.at(-1) || null;
+    const k = hasWarm ? i - 1 : i;
+    const pv = work[k] || work.at(-1) || null;
     const w = sug ? sug.w : pv ? pv.w : null;
-    const r = sug ? sug.r : pv ? pv.r : null;
-    return { r: r ?? null, w: w ?? null, done: false, warm: false, auto: true, prev: pv ? { r: pv.r, w: pv.w } : null };
+    const r = sug ? (sug.rs && sug.rs[Math.min(k, sug.rs.length - 1)]) ?? sug.r : pv ? pv.r : null;
+    return { r: r ?? null, w: w ?? null, tg: sug ? r : null, done: false, warm: false, auto: true, prev: pv ? { r: pv.r, w: pv.w } : null };
   });
   return { id: uid('i'), exId, note, sets, tmpl, sug };
 }
@@ -240,12 +241,18 @@ export function workout(el) {
   renderRest();
 }
 
+// Mehr als letztes Mal mit demselben Gewicht? Dann zeigt ein kleines +1 / +2, worum es heute geht
+function pushBadge(s) {
+  if (s.warm || !s.prev || s.prev.r == null || s.r == null) return '';
+  if ((s.w || 0) !== (s.prev.w || 0) || s.r <= s.prev.r) return '';
+  return html`<i class="push-b" aria-label="${s.r - s.prev.r} mehr als letztes Mal">+${s.r - s.prev.r}</i>`;
+}
 function exBlock(it, i) {
   const e = getEx(it.exId), cfg = exCfg(it.exId), li = lastInfo(it.exId);
   const sug = it.sug;
   const allDone = it.sets.length && it.sets.every((s) => s.done);
   const other = !li || !li.wname || li.wname === state.active.name ? '' : li.wname === 'Startwerte' ? ' (dein Startwert)' : ` in ${li.wname}`;
-  const tipIcon = sug && (sug.kind === 'up' ? I.up : sug.kind === 'down' ? I.dn : I.eq);
+  const tipIcon = sug && (sug.kind === 'up' || sug.push ? I.up : sug.kind === 'down' ? I.dn : I.eq);
   let no = 0;
   // Ghost: der nächste offene Satz tritt gegen denselben Satz vom letzten Mal an
   const gj = it.sets.findIndex((x) => !x.done && !x.warm && x.prev && x.prev.r);
@@ -264,7 +271,7 @@ function exBlock(it, i) {
         <button class="no ${s.warm ? 'w' : ''} ${s.done && s.gw ? 'gw' : ''}" data-warm="${j}" aria-label="Aufwärmsatz umschalten">${s.warm ? 'W' : no}</button>
         <button class="val ${s.w == null ? 'empty' : ''}" data-f="w" data-j="${j}"><b>${fmtW(s.w)}</b><small>kg</small></button>
         <span class="x">×</span>
-        <button class="val ${s.r == null ? 'empty' : ''}" data-f="r" data-j="${j}"><b>${s.r ?? '–'}</b><small>Wdh.</small></button>
+        <button class="val ${s.r == null ? 'empty' : ''}" data-f="r" data-j="${j}"><b>${s.r ?? '–'}</b><small>Wdh.</small>${pushBadge(s)}</button>
         <button class="ok" data-ok="${j}" aria-label="Satz abhaken">${raw(I.check)}</button></div>${j === gj ? html`<div class="ghost-line">${raw(ICO.ghost)}<span>Dein Ghost: <b>${ghostTxt}</b></span></div>` : ''}`;
     })}</div>
     <div class="exb-actions"><button class="btn" data-add="${i}">${raw(I.plus)} Satz</button>${it.sets.length > 1 ? html`<button class="btn" data-rm="${i}">Satz entfernen</button>` : ''}</div>
@@ -345,6 +352,7 @@ function toggleSet(i, j, fromKeypad = false) {
   const row = cardEl(i) && cardEl(i).querySelector(`.srow[data-s="${j}"]`);
   if (pr) { floatXP(row, mod('game') ? `Rekord! +${XP.pr} XP` : 'Neuer Rekord!'); try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch { /* egal */ } }
   else if (s.gw) floatXP(row, mod('game') ? `+${XP.ghost} XP Ghost geschlagen` : 'Ghost geschlagen');
+  else if (!s.warm && s.tg != null && s.r != null) floatXP(row, s.r >= s.tg ? 'Ziel geschafft' : `Ziel war ${s.tg}. Nächstes Mal!`);
   const cfg = exCfg(it.exId);
   const restSec = s.warm ? Math.min(60, cfg.rest) : cfg.rest;
   const remaining = state.active.items.some((x) => x.sets.some((y) => !y.done));
@@ -451,7 +459,7 @@ function pickStep(i, v) {
   const it = state.active.items[i];
   state.exSettings[it.exId] = { ...(state.exSettings[it.exId] || {}), inc: v, incSet: true };
   it.sug = suggestion(it.exId, it.tmpl);
-  if (it.sug) for (const s of it.sets) if (!s.warm && !s.done && s.auto) { s.w = it.sug.w; s.r = it.sug.r; }
+  if (it.sug) for (const s of it.sets) if (!s.warm && !s.done && s.auto) { s.w = it.sug.w; s.r = it.sug.r; s.tg = it.sug.r; }
   save(); rerCard(i);
   toast(`Gemerkt: +${String(v).replace('.', ',')} kg bei ${getEx(it.exId).n}`);
 }
@@ -497,13 +505,15 @@ function nextSetInfo() {
     const s = it.sets[j], no = it.sets.slice(0, j + 1).filter((x) => !x.warm).length;
     const what = s.warm ? 'Aufwärmsatz' : `Satz ${no}`;
     const load = s.w ? `${String(s.w).replace('.', ',')} kg × ${s.r ?? '–'}` : `${s.r ?? '–'} Wdh.`;
-    return { name: getEx(it.exId).n, what, load, idx, j };
+    const p = s.prev, more = !s.warm && p && p.r != null && s.r != null && (s.w || 0) === (p.w || 0) && s.r > p.r ? s.r - p.r : 0;
+    const push = more ? `Letztes Mal ${p.r}. Hol dir ${more === 1 ? 'die eine' : 'die ' + more} mehr.` : '';
+    return { name: getEx(it.exId).n, what, load, idx, j, push };
   }
   return null;
 }
 function restText() {
   const nx = nextSetInfo();
-  return nx ? `${nx.name}, ${nx.what}: ${nx.load}` : 'Weiter geht\'s mit dem nächsten Satz.';
+  return nx ? `${nx.name}, ${nx.what}: ${nx.load}${nx.push ? '. ' + nx.push : ''}` : 'Weiter geht\'s mit dem nächsten Satz.';
 }
 function restDone() {
   const r = state.active && state.active.rest;
@@ -516,7 +526,7 @@ function restDone() {
   const el = document.createElement('div');
   el.className = 'rest-pop'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Pause vorbei');
   el.innerHTML = String(html`<div class="rp-card"><div class="rp-ic">${raw(I.check)}</div><h2>Pause vorbei</h2>
-    ${nx ? html`<p class="rp-n">${nx.name}</p><p class="rp-s">${nx.what}: <b>${nx.load}</b></p>` : ''}
+    ${nx ? html`<p class="rp-n">${nx.name}</p><p class="rp-s">${nx.what}: <b>${nx.load}</b></p>${nx.push ? html`<p class="rp-push">${nx.push}</p>` : ''}` : ''}
     <button class="btn primary block" id="rp-go">Los geht's</button></div>`);
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));

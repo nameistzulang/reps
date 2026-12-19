@@ -994,3 +994,13 @@ body.kp-open .rir { display: none; }
 .nt-topic { display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--iron); }
 .nt-topic code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; user-select: all; -webkit-user-select: all; }
 .nt-res { margin: 0; line-height: 1.45; } .nt-res:empty { display: none; } .nt-res.ok { color: var(--p); } .nt-res.bad { color: var(--red); }
+
+/* Push: +1 am Wdh.-Feld und im Pausen-Pop-up */
+.srow .val { position: relative; }
+.push-b { position: absolute; top: -7px; right: -6px; font-style: normal; font-size: 11px; font-weight: 800; line-height: 1; padding: 4px 6px; border-radius: 999px;
+  background: var(--acc); color: var(--on-acc); box-shadow: 0 0 0 2px var(--sheet), 0 0 12px var(--acc-glow); animation: pushPop .5s var(--ease) both; }
+.srow.done .push-b { display: none; }
+@keyframes pushPop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.rp-push { margin: -10px 0 18px; font-size: 15px; font-weight: 650; color: var(--acc-ink); }
+@media (prefers-reduced-motion: reduce) { .push-b { animation: none; } }
+.tip.reps { background: var(--tip-up); color: var(--tip-up-fg); }

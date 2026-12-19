@@ -243,7 +243,10 @@ export function suggestion(exId, tmpl) {
       : set
         ? `Heute ${fmtW(nw)} kg${unit}. Letztes Mal hast du in jedem Arbeitssatz ${cfg.rmax} Wdh. geschafft.`
         : `${lastSets.length === 2 ? '2×' : 'Überall'} ${cfg.rmax} Wdh. geschafft. Wie viel packst du drauf?`;
-    return { w: nw, r: set ? cfg.rmin : cfg.rmax, kind: 'up', step: true, base: topW, inc: set ? cfg.inc : null, big, text };
+    // Ziel mit dem neuen Gewicht: aus deiner Leistung hochgerechnet (Epley), zwischen Minimum und Ziel
+    const e1 = topW * (1 + minR / 30);
+    const rt = nw > topW ? Math.max(cfg.rmin, Math.min(cfg.rmax, Math.round((e1 / nw - 1) * 30))) : cfg.rmax;
+    return { w: nw, r: rt, rs: lastSets.map(() => rt), kind: 'up', step: true, base: topW, inc: set ? cfg.inc : null, big, text };
   }
   if (minR < cfg.rmin) {
     // Zweimal hintereinander unter dem Bereich? → Gewicht runter
@@ -254,9 +257,19 @@ export function suggestion(exId, tmpl) {
       const nw = Math.max(cfg.inc || 1, round(topW * 0.9));
       return { w: nw, r: cfg.rmin, kind: 'down', text: `Zweimal unter ${cfg.rmin} Wdh. Geh auf ${fmtW(nw)} kg runter und bau sauber neu auf.` };
     }
-    return { w: topW, r: cfg.rmin, kind: 'hold', text: `Gewicht halten und in jedem Satz mindestens ${cfg.rmin} Wdh. schaffen.` };
   }
-  return { w: topW, r: Math.min(cfg.rmax, minR + 1), kind: 'reps', text: `Gleiches Gewicht, eine Wiederholung mehr. Bei ${cfg.rmax} in jedem Satz geht's hoch.` };
+  // Gleiches Gewicht, aber jeder Satz bekommt sein eigenes Ziel: letztes Mal + 1 (mit 2 im Tank + 2)
+  const rs = lastSets.map((x) => {
+    const r0 = x.r || 0;
+    if ((x.w || 0) < topW) return Math.max(r0, cfg.rmin);
+    return Math.min(cfg.rmax, r0 + (x.rir != null && x.rir >= 2 ? 2 : 1));
+  });
+  const und = (a) => a.length > 1 ? a.slice(0, -1).join(', ') + ' und ' + a.at(-1) : String(a[0]);
+  const was = atTop.map((x) => x.r || 0);
+  const ziel = rs.filter((_, k) => (lastSets[k].w || 0) === topW);
+  const allMax = ziel.every((v) => v >= cfg.rmax);
+  const text = `Letztes Mal ${und(was)}. Heute holst du ${und(ziel)} raus.${allMax ? ` Packst du das, geht beim nächsten Mal das Gewicht hoch.` : ''}`;
+  return { w: topW, r: Math.max(...rs), rs, kind: 'reps', push: true, text };
 }
 const fmtW = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 
