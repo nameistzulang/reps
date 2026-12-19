@@ -358,7 +358,7 @@ function toggleSet(i, j, fromKeypad = false) {
   else if (s.gw) floatXP(row, mod('game') ? `+${XP.ghost} XP Ghost geschlagen` : 'Ghost geschlagen');
   else if (!s.warm && s.tg != null && s.r != null) floatXP(row, s.r >= s.tg ? 'Ziel geschafft' : `Ziel war ${s.tg}. Nächstes Mal!`);
   const cfg = exCfg(it.exId);
-  const restSec = s.warm ? Math.min(60, cfg.rest) : cfg.rest;
+  const restSec = cfg.rest; // gleiche Pause nach jedem Satz
   const remaining = state.active.items.some((x) => x.sets.some((y) => !y.done));
   state.active.rest = remaining ? { end: Date.now() + restSec * 1000, total: restSec, beeped: false, ask: s.warm || s.r >= cfg.rmax + 2 ? null : { i, j } } : null;
   save();

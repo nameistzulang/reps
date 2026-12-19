@@ -3,7 +3,7 @@ import { loadExercises } from './data.js';
 import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDur, lineChart, keyToDate, unlockAudio } from './util.js';
 import * as train from './train.js';
 import { notifyOn, notifyCfg, ensureTopic, testNotify } from './notify.js';
-const APP_BUILD = 25;
+const APP_BUILD = 26;
 import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';
@@ -104,7 +104,7 @@ function updateActiveBar(path) {
 function more(el) {
   const bw = currentBW();
   const s = state.settings;
-  const restLabel = (v) => (v >= 120 ? v / 60 + ' min' : v + ' s');
+  const restLabel = (v) => (v >= 120 ? (v % 60 ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : v / 60) + ' min' : v + ' s');
   el.innerHTML = html`
     <h1>Profil</h1>
     <p class="page-sub">Deine Werte, Einstellungen und Daten</p>
@@ -132,7 +132,7 @@ function more(el) {
     <h2>Training</h2>
     <div class="card">
       <div class="small muted mb">Pause zwischen Sätzen</div>
-      <div class="seg" id="rest-seg">${[60, 90, 120, 180].map((v) => html`<button data-v="${v}" class="${s.restSec === v ? 'on' : ''}">${restLabel(v)}</button>`)}</div>
+      <div class="seg" id="rest-seg">${[60, 90, 120, 150, 180].map((v) => html`<button data-v="${v}" class="${s.restSec === v ? 'on' : ''}">${restLabel(v)}</button>`)}</div>
       <div class="small muted mb mt">Richtwerte für die Kraft-Balance</div>
       <div class="seg" id="sex-seg"><button data-v="m" class="${s.sex === 'm' ? 'on' : ''}">Männlich</button><button data-v="w" class="${s.sex === 'w' ? 'on' : ''}">Weiblich</button></div>
     </div>
@@ -197,7 +197,7 @@ function more(el) {
       : `ntfy hat abgelehnt (${r.status}${r.msg ? ': ' + r.msg : ''}).`;
     $('#nt-res').textContent = why; $('#nt-res').className = 'small nt-res ' + (r.ok ? 'ok' : 'bad');
   };
-  $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
+  $$('#rest-seg button').forEach((b) => b.onclick = () => { s.restSec = +b.dataset.v; for (const id of Object.keys(state.exSettings)) state.exSettings[id].rest = s.restSec; save(); $$('#rest-seg button').forEach((x) => x.classList.toggle('on', x === b)); });
   let autoTaps = [];
   $$('#theme-seg button').forEach((b) => b.onclick = (ev) => {
     // Easter Egg: 5× schnell auf „Auto“ = LSD-Modus an/aus

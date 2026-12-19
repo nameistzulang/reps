@@ -12,7 +12,7 @@ function defaults() {
     created: Date.now(),
     settings: {
       sex: 'm',
-      restSec: 90,
+      restSec: 150,
       theme: 'dark',
       lsd: false,
       foodGoals: { kcal: 2800, p: 160, c: 330, f: 85 },
@@ -33,7 +33,7 @@ function defaults() {
   };
 }
 // Datenstand der App. Steigt er, wird vorher automatisch ein Schnappschuss der alten Daten abgelegt.
-export const APPV = 12;
+export const APPV = 13;
 
 // Oberkörper-Plan aus Bastis Whoop-Screenshots
 function seedPlan() {
@@ -127,6 +127,11 @@ function migrate(s) {
       const top = Math.max(...sets.map((x) => x.w || 0));
       if ((sets[0].w || 0) < top) sets[0].warm = true; // war leichter: das war das Aufwärmen
     }
+  }
+  // v13: Satzpause überall 2:30
+  if ((s.appv || 10) < 13) {
+    s.settings = { ...(s.settings || {}), restSec: 150 };
+    for (const id of Object.keys(s.exSettings || {})) s.exSettings[id] = { ...s.exSettings[id], rest: 150 };
   }
   return s;
 }

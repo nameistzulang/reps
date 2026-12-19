@@ -58,12 +58,11 @@ export const bwFactor = (e) => BW_LOAD[e.id] ?? (e.eq === 'body' ? 0 : 0);
 const INC = { bar: 2.5, ez: 2.5, machine: 2.5, cable: 2.5, db: 2, kb: 4, body: 2.5, band: 0, other: 2.5 };
 export function exCfg(id) {
   const e = getEx(id);
-  const iso = e.m === 'i' || ['abs', 'calves', 'forearms'].includes(e.p[0]);
   const def = {
     rmin: 6, // 8er-Regel: 2 Arbeitssätze à 8 Wdh. → Gewicht hoch
     rmax: 8,
     inc: INC[e.eq] ?? 2.5,
-    rest: iso ? 75 : (state.settings.restSec || 90) + (e.m === 'c' && ['bar', 'machine'].includes(e.eq) ? 30 : 0),
+    rest: state.settings.restSec || 150, // eine Satzpause für alles: einfach und einheitlich
   };
   return { ...def, ...(state.exSettings[id] || {}) };
 }
