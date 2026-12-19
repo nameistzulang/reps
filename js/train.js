@@ -175,15 +175,17 @@ function buildItem(exId, nSets = 3, note = '', tmpl = null) {
   const last = sessionsFor(exId)[0];
   const prev = last ? last.sets : (tmpl || []);
   const sug = suggestion(exId, tmpl);
-  const work = prev.filter((x) => !x.warm);
-  const pWarm = prev.find((x) => x.warm) || null;
   const n = Math.max(nSets, 1), hasWarm = n >= 2; // Regel: der erste Satz ist immer der Aufwärmsatz
+  let work = prev.filter((x) => !x.warm);
+  let pWarm = prev.find((x) => x.warm) || null;
+  // Altes Training ohne W-Markierung, aber mit genauso vielen Sätzen: der erste war das Aufwärmen
+  if (!pWarm && hasWarm && prev.length >= n) { pWarm = prev[0]; work = prev.slice(1); }
   const inc = exCfg(exId).inc || 2.5;
-  const topW = sug ? sug.w : work.length ? Math.max(...work.map((x) => x.w || 0)) : null;
+  const lastTop = work.length ? Math.max(...work.map((x) => x.w || 0)) : null; // nie der Vorschlag: Aufwärmen bleibt, wie es war
   const sets = Array.from({ length: n }, (_, i) => {
     if (hasWarm && i === 0) {
-      const w = pWarm ? pWarm.w : topW ? Math.max(inc, Math.round((topW * 0.6) / inc) * inc) : topW;
-      const r = pWarm ? pWarm.r : topW != null ? 8 : null;
+      const w = pWarm ? pWarm.w : lastTop ? Math.max(inc, Math.round((lastTop * 0.6) / inc) * inc) : lastTop;
+      const r = pWarm ? pWarm.r : lastTop != null ? 8 : null;
       return { r, w: w ?? null, done: false, warm: true, auto: true, prev: pWarm ? { r: pWarm.r, w: pWarm.w } : null };
     }
     const k = hasWarm ? i - 1 : i;
