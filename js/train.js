@@ -188,9 +188,11 @@ function buildItem(exId, nSets = 3, note = '', tmpl = null) {
     }
     const k = hasWarm ? i - 1 : i;
     const pv = work[k] || work.at(-1) || null;
-    const w = sug ? sug.w : pv ? pv.w : null;
-    const r = sug ? (sug.rs && sug.rs[Math.min(k, sug.rs.length - 1)]) ?? sug.r : pv ? pv.r : null;
-    return { r: r ?? null, w: w ?? null, tg: sug ? r : null, done: false, warm: false, auto: true, prev: pv ? { r: pv.r, w: pv.w } : null };
+    const tg = sug ? (sug.rs && sug.rs[Math.min(k, sug.rs.length - 1)]) ?? sug.r : null;
+    // Felder bleiben, wie du es letztes Mal gemacht hast. Ziel und Vorschlag sind nur Hinweise
+    const w = pv ? pv.w : sug ? sug.w : null;
+    const r = pv ? pv.r : tg;
+    return { r: r ?? null, w: w ?? null, tg: tg ?? null, done: false, warm: false, auto: true, prev: pv ? { r: pv.r, w: pv.w } : null };
   });
   return { id: uid('i'), exId, note, sets, tmpl, sug };
 }
@@ -243,9 +245,8 @@ export function workout(el) {
 
 // Mehr als letztes Mal mit demselben Gewicht? Dann zeigt ein kleines +1 / +2, worum es heute geht
 function pushBadge(s) {
-  if (s.warm || !s.prev || s.prev.r == null || s.r == null) return '';
-  if ((s.w || 0) !== (s.prev.w || 0) || s.r <= s.prev.r) return '';
-  return html`<i class="push-b" aria-label="${s.r - s.prev.r} mehr als letztes Mal">+${s.r - s.prev.r}</i>`;
+  if (s.warm || s.done || s.tg == null || s.r == null || s.r >= s.tg) return '';
+  return html`<i class="push-b" aria-label="Ziel heute ${s.tg} Wiederholungen">Ziel ${s.tg}</i>`;
 }
 function exBlock(it, i) {
   const e = getEx(it.exId), cfg = exCfg(it.exId), li = lastInfo(it.exId);
@@ -264,7 +265,7 @@ function exBlock(it, i) {
         <div class="sub">${cfg.rmin === cfg.rmax ? cfg.rmin : cfg.rmin + '–' + cfg.rmax} Wdh.${perHand(e) ? ', kg pro Hantel' : ''}${it.note ? ', ' + it.note : ''}</div>
         ${li ? html`<div class="sub">Zuletzt ${fmtW(li.w)} kg × ${li.r}${other}</div>` : ''}</div>
       <button class="iconbtn plain" data-menu="${i}" aria-label="Optionen">${raw(I.dots)}</button></div>
-    ${sug ? html`<div class="tip ${sug.kind}">${raw(tipIcon)}<div class="tip-b"><span>${sug.text}</span>${sug.step ? html`<div class="steps" role="group" aria-label="Steigerung wählen">${STEPS.map((v) => html`<button class="${sug.inc === v ? 'on' : ''}" data-step="${v}" data-si="${i}">+${String(v).replace('.', ',')} kg</button>`)}</div>` : ''}</div></div>` : ''}
+    ${sug ? html`<div class="tip ${sug.kind}">${raw(tipIcon)}<div class="tip-b"><span>${sug.text}</span>${sug.step ? html`<div class="steps" role="group" aria-label="Steigerung wählen">${STEPS.map((v) => html`<button class="${sug.inc === v ? 'on' : ''}" data-step="${v}" data-si="${i}">+${String(v).replace('.', ',')} kg</button>`)}</div>` : ''}${(sug.kind === 'down' || (sug.kind === 'up' && sug.inc != null)) && it.sets.some((x) => !x.warm && !x.done && x.w !== sug.w) ? html`<button class="tip-apply" data-apply="${i}">${String(sug.w).replace('.', ',')} kg übernehmen</button>` : ''}</div></div>` : ''}
     <div class="sets">${it.sets.map((s, j) => {
       if (!s.warm) no++;
       return html`<div class="srow ${s.done ? 'done' : ''}" data-s="${j}">
@@ -316,6 +317,7 @@ function bindWorkout(el) {
     const t = ev.target.closest('button,[data-info]'); if (!t) return;
     const d = t.dataset;
     if (d.step != null) return pickStep(i, +d.step);
+    if (d.apply != null) return applySug(i);
     if (d.f) return openKeypad(i, +d.j, d.f);
     if (d.ok != null) return toggleSet(i, +d.ok);
     if (d.warm != null) { const s = it.sets[+d.warm]; s.warm = !s.warm; save(); rerCard(i); return; }
@@ -459,7 +461,7 @@ function pickStep(i, v) {
   const it = state.active.items[i];
   state.exSettings[it.exId] = { ...(state.exSettings[it.exId] || {}), inc: v, incSet: true };
   it.sug = suggestion(it.exId, it.tmpl);
-  if (it.sug) for (const s of it.sets) if (!s.warm && !s.done && s.auto) { s.w = it.sug.w; s.r = it.sug.r; s.tg = it.sug.r; }
+  if (it.sug) for (const s of it.sets) if (!s.warm && !s.done && s.auto) { s.w = it.sug.w; s.tg = it.sug.r; }
   save(); rerCard(i);
   toast(`Gemerkt: +${String(v).replace('.', ',')} kg bei ${getEx(it.exId).n}`);
 }
@@ -494,6 +496,14 @@ function moreWeight(i, j, why) {
   setTimeout(() => { if (el.isConnected && !yes) close(); }, 6000);
 }
 
+// Vorschlag fürs Gewicht übernehmen: nur auf Knopfdruck, nie von allein
+function applySug(i) {
+  const it = state.active.items[i], sug = it.sug; if (!sug) return;
+  for (const s of it.sets) if (!s.warm && !s.done) { s.w = sug.w; s.tg = sug.r; }
+  save(); rerCard(i);
+  toast(`Übernommen: ${String(sug.w).replace('.', ',')} kg`);
+}
+
 // ---------- Pause vorbei: Pop-up, egal wo du in der App bist ----------
 function nextSetInfo() {
   // Erst die Übung, bei der du gerade bist, dann die danach (nicht einfach die erste offene von oben)
@@ -505,7 +515,7 @@ function nextSetInfo() {
     const s = it.sets[j], no = it.sets.slice(0, j + 1).filter((x) => !x.warm).length;
     const what = s.warm ? 'Aufwärmsatz' : `Satz ${no}`;
     const load = s.w ? `${String(s.w).replace('.', ',')} kg × ${s.r ?? '–'}` : `${s.r ?? '–'} Wdh.`;
-    const p = s.prev, more = !s.warm && p && p.r != null && s.r != null && (s.w || 0) === (p.w || 0) && s.r > p.r ? s.r - p.r : 0;
+    const p = s.prev, more = !s.warm && p && p.r != null && s.tg != null && (s.w || 0) === (p.w || 0) && s.tg > p.r ? s.tg - p.r : 0;
     const push = more ? `Letztes Mal ${p.r}. Hol dir ${more === 1 ? 'die eine' : 'die ' + more} mehr.` : '';
     return { name: getEx(it.exId).n, what, load, idx, j, push };
   }

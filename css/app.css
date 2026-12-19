@@ -1004,3 +1004,4 @@ body.kp-open .rir { display: none; }
 .rp-push { margin: -10px 0 18px; font-size: 15px; font-weight: 650; color: var(--acc-ink); }
 @media (prefers-reduced-motion: reduce) { .push-b { animation: none; } }
 .tip.reps { background: var(--tip-up); color: var(--tip-up-fg); }
+.tip-apply { align-self: flex-start; font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px; min-height: 36px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; }
