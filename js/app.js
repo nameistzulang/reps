@@ -3,7 +3,7 @@ import { loadExercises } from './data.js';
 import { $, $$, html, raw, toast, sheet, confirmSheet, num, fmt, fmtDur, lineChart, keyToDate, unlockAudio } from './util.js';
 import * as train from './train.js';
 import { notifyOn, notifyCfg, ensureTopic, testNotify } from './notify.js';
-const APP_BUILD = 27;
+const APP_BUILD = 28;
 import * as exlib from './exlib.js';
 import * as progress from './progress.js';
 import * as food from './food.js';

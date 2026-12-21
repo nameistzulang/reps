@@ -27,7 +27,7 @@ function colorsFor(ms, vs) {
 export function render(el) {
   try { const pm = sessionStorage.getItem('reps-prog-mode'); if (pm) { mode = pm; sessionStorage.removeItem('reps-prog-mode'); } } catch { /* egal */ }
   const bw = currentBW();
-  const ms = muscleStrength();
+  const ms = muscleStrength(mode === 'strength' ? 80 : 0); // Balance klappt auch ohne Körpergewicht
   const vs = weeklySets(4);
   const gs = weeklyGroupSets(BODY_GROUPS, 4);
   const colors = colorsFor(ms, vs);
@@ -55,7 +55,7 @@ export function render(el) {
   el.innerHTML = html`
     <h1>Fortschritt</h1>
     <p class="page-sub">${mode === 'ranks' ? 'Wie stark jeder Muskel ist, relativ zu deinem Körpergewicht' : mode === 'strength' ? 'Welche Muskeln im Vergleich hinterherhängen' : 'Arbeitssätze pro Woche, Schnitt der letzten 4 Wochen. Aufwärmsätze zählen nicht.'}</p>
-    ${bw ? '' : html`<div class="card"><b>Körpergewicht fehlt</b><p class="muted small">Die Kraft-Balance vergleicht deine Gewichte mit deinem Körpergewicht.</p><button class="btn primary small mt" id="bw-now">Gewicht eintragen</button></div>`}
+    ${bw || mode === 'volume' ? '' : html`<div class="card"><b>Körpergewicht fehlt</b><p class="muted small">${mode === 'ranks' ? 'Für deine Ränge vergleicht REPS deine Gewichte mit deinem Körpergewicht.' : 'Die Balance klappt auch so. Für Ränge und Kraft-Index brauchst du dein Körpergewicht.'}</p><button class="btn primary small mt" id="bw-now">Gewicht eintragen</button></div>`}
     <div class="seg" id="mode">
       <button data-m="ranks" class="${mode === 'ranks' ? 'on' : ''}">Ränge</button>
       <button data-m="strength" class="${mode === 'strength' ? 'on' : ''}">Balance</button>

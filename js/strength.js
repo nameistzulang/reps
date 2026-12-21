@@ -73,10 +73,10 @@ export function standardFor(e) {
 
 const DAY = 864e5;
 // Kraft-Index einer Übung: 100 = solides Fortgeschrittenen-Niveau
-export function exerciseIndex(exId, windowDays = 90) {
+export function exerciseIndex(exId, windowDays = 90, bwFallback = 0) {
   const e = getEx(exId);
   const std = standardFor(e);
-  const bw = currentBW();
+  const bw = currentBW() || bwFallback;
   if (!std || !bw) return null;
   const since = Date.now() - windowDays * DAY;
   let best = 0, bestAll = 0;
@@ -91,13 +91,14 @@ export function exerciseIndex(exId, windowDays = 90) {
 }
 
 // Kraft-Score je Muskel (Mittel der Übungen, bei denen der Muskel Hauptmuskel ist)
-export function muscleStrength() {
+// bwFallback: für die Balance reicht ein Platzhalter-Gewicht, weil dort nur Muskeln untereinander verglichen werden
+export function muscleStrength(bwFallback = 0) {
   const done = new Set();
   for (const w of state.workouts) for (const it of w.items) if (it.sets.some((s) => s.done && !s.warm)) done.add(it.exId);
   const per = {};
   for (const id of done) {
     const e = getEx(id);
-    const r = exerciseIndex(id);
+    const r = exerciseIndex(id, 90, bwFallback);
     if (!r) continue;
     for (const m of e.p) {
       if (!STRENGTH_MUSCLES.includes(m)) continue;
