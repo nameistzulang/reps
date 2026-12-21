@@ -261,7 +261,8 @@ function exBlock(it, i) {
   const gj = it.sets.findIndex((x) => !x.done && !x.warm && x.prev && x.prev.r);
   const gp = gj >= 0 ? it.sets[gj].prev : null;
   const ghostTxt = gp ? (!gp.w ? `${gp.r} Wdh.` : `${fmtW(gp.w)} kg × ${gp.r}`) : '';
-  return html`<section class="exb ${allDone ? 'done' : ''}" data-i="${i}">
+  const cur = curPos();
+  return html`<section class="exb ${allDone ? 'done' : ''} ${cur && cur.i === i ? 'has-cur' : ''}" data-i="${i}">
     <div class="exb-h">${raw(thumb(e, { anim: true }))}
       <div class="meta" data-info="${i}"><div class="name">${e.n}</div>
         <div class="sub">${cfg.rmin === cfg.rmax ? cfg.rmin : cfg.rmin + '–' + cfg.rmax} Wdh.${perHand(e) ? ', kg pro Hantel' : ''}${it.note ? ', ' + it.note : ''}</div>
@@ -270,8 +271,9 @@ function exBlock(it, i) {
     ${sug ? html`<div class="tip ${sug.kind}">${raw(tipIcon)}<div class="tip-b"><span>${sug.text}</span>${sug.step ? html`<div class="steps" role="group" aria-label="Steigerung wählen">${STEPS.map((v) => html`<button class="${sug.inc === v ? 'on' : ''}" data-step="${v}" data-si="${i}">+${String(v).replace('.', ',')} kg</button>`)}</div>` : ''}${(sug.kind === 'down' || (sug.kind === 'up' && sug.inc != null)) && it.sets.some((x) => !x.warm && !x.done && x.w !== sug.w) ? html`<button class="tip-apply" data-apply="${i}">${String(sug.w).replace('.', ',')} kg übernehmen</button>` : ''}</div></div>` : ''}
     <div class="sets">${it.sets.map((s, j) => {
       if (!s.warm) no++;
-      return html`<div class="srow ${s.done ? 'done' : ''}" data-s="${j}">
-        <button class="no ${s.warm ? 'w' : ''} ${s.done && s.gw ? 'gw' : ''}" data-warm="${j}" aria-label="Aufwärmsatz umschalten">${s.warm ? 'W' : no}</button>
+      const isCur = cur && cur.i === i && cur.j === j;
+      return html`<div class="srow ${s.done ? 'done' : ''} ${isCur ? 'cur' : ''}" data-s="${j}">
+        <button class="no ${s.warm ? 'w' : ''} ${s.done && s.gw ? 'gw' : ''}" data-warm="${j}" aria-label="${isCur ? 'Aktueller Satz' : 'Diesen Satz als aktuell markieren'}. Gedrückt halten: Aufwärmsatz umschalten" aria-pressed="${isCur ? 'true' : 'false'}">${s.warm ? 'W' : no}</button>
         <button class="val ${s.w == null ? 'empty' : ''}" data-f="w" data-j="${j}"><b>${fmtW(s.w)}</b><small>kg</small></button>
         <span class="x">×</span>
         <button class="val ${s.r == null ? 'empty' : ''}" data-f="r" data-j="${j}"><b>${s.r ?? '–'}</b><small>Wdh.</small>${pushBadge(s)}</button>
@@ -313,6 +315,20 @@ function bindWorkout(el) {
   $('#discard').onclick = async () => {
     if (await confirmSheet('Training verwerfen?', 'Alle Sätze dieses Trainings gehen verloren.', 'Verwerfen', true)) { closeKeypad(); cancelRest(); state.active = null; save(); go('/train'); }
   };
+  // Gedrückt halten auf der Satznummer: Aufwärmsatz an/aus. Kurz tippen: dieser Satz ist jetzt dran
+  let lpT = null;
+  const lpStop = () => { clearTimeout(lpT); lpT = null; };
+  $('#exlist').addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('.srow .no'); if (!b) return;
+    lpDone = false; lpStop();
+    lpT = setTimeout(() => {
+      const card = b.closest('.exb'), i = +card.dataset.i, j = +b.dataset.warm, s = a.items[i].sets[j];
+      lpDone = true; s.warm = !s.warm; save(); rerCard(i);
+      toast(s.warm ? 'Aufwärmsatz' : 'Arbeitssatz');
+      try { navigator.vibrate && navigator.vibrate(10); } catch { /* egal */ }
+    }, 500);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('#exlist').addEventListener(t, lpStop);
   $('#exlist').addEventListener('click', (ev) => {
     const card = ev.target.closest('.exb'); if (!card) return;
     const i = +card.dataset.i, it = a.items[i];
@@ -320,9 +336,12 @@ function bindWorkout(el) {
     const d = t.dataset;
     if (d.step != null) return pickStep(i, +d.step);
     if (d.apply != null) return applySug(i);
-    if (d.f) return openKeypad(i, +d.j, d.f);
+    if (d.f) { setCur(i, +d.j); return openKeypad(i, +d.j, d.f); }
     if (d.ok != null) return toggleSet(i, +d.ok);
-    if (d.warm != null) { const s = it.sets[+d.warm]; s.warm = !s.warm; save(); rerCard(i); return; }
+    if (d.warm != null) {
+      if (lpDone) { lpDone = false; return; } // war langes Drücken: Aufwärmsatz wurde schon umgeschaltet
+      return setCur(i, +d.warm);
+    }
     if (d.add != null) {
       const last = it.sets.at(-1);
       it.sets.push({ r: last ? last.r : null, w: last ? last.w : null, done: false, warm: false, auto: true, prev: last ? last.prev : null });
@@ -341,6 +360,7 @@ function toggleSet(i, j, fromKeypad = false) {
   if (s.w == null) s.w = 0;
   s.done = true;
   state.active.lastI = i; // aktuelle Übung merken: dort geht's nach der Pause weiter
+  state.active.cur = null; // weiter zum nächsten offenen Satz
   const e = getEx(it.exId), bw = state.active.bw;
   s.gw = !s.warm && beatsGhost(e, s, s.prev, bw);
   // Live-Rekord: geschätztes Maximum über allem, was es je gab (einmal pro Übung)
@@ -352,6 +372,7 @@ function toggleSet(i, j, fromKeypad = false) {
   }
   save();
   rerCard(i, j);
+  { const nc = curPos(); if (nc && nc.i !== i) rerCard(nc.i); } // nächste Übung zeigt den aktuellen Satz
   updateProgress();
   const row = cardEl(i) && cardEl(i).querySelector(`.srow[data-s="${j}"]`);
   if (pr) { floatXP(row, mod('game') ? `Rekord! +${XP.pr} XP` : 'Neuer Rekord!'); try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch { /* egal */ } }
@@ -498,6 +519,28 @@ function moreWeight(i, j, why) {
   setTimeout(() => { if (el.isConnected && !yes) close(); }, 6000);
 }
 
+// ---------- Aktueller Satz ----------
+let lpDone = false;
+// Der Satz, an dem du gerade bist: angetippt, sonst der nächste offene ab der aktuellen Übung
+function curPos() {
+  const a = state.active; if (!a) return null;
+  const c = a.cur;
+  if (c && a.items[c.i] && a.items[c.i].sets[c.j] && !a.items[c.i].sets[c.j].done) return c;
+  const n = a.items.length, from = Math.min(Math.max(a.lastI ?? 0, 0), Math.max(n - 1, 0));
+  for (let k = 0; k < n; k++) {
+    const i = (from + k) % n, j = a.items[i].sets.findIndex((s) => !s.done);
+    if (j >= 0) return { i, j };
+  }
+  return null;
+}
+function setCur(i, j) {
+  const a = state.active, old = curPos();
+  if (a.items[i].sets[j].done) return;
+  a.cur = { i, j }; a.lastI = i; save();
+  if (old && old.i !== i) rerCard(old.i);
+  rerCard(i);
+}
+
 // Vorschlag fürs Gewicht übernehmen: nur auf Knopfdruck, nie von allein
 function applySug(i) {
   const it = state.active.items[i], sug = it.sug; if (!sug) return;
@@ -508,12 +551,11 @@ function applySug(i) {
 
 // ---------- Pause vorbei: Pop-up, egal wo du in der App bist ----------
 function nextSetInfo() {
-  // Erst die Übung, bei der du gerade bist, dann die danach (nicht einfach die erste offene von oben)
-  const items = state.active.items, n = items.length, from = Math.min(Math.max(state.active.lastI ?? 0, 0), Math.max(n - 1, 0));
-  for (let k = 0; k < n; k++) {
-    const idx = (from + k) % n, it = items[idx];
-    const j = it.sets.findIndex((s) => !s.done);
-    if (j < 0) continue;
+  // Der aktuelle Satz (angetippt oder der nächste offene ab der Übung, bei der du gerade bist)
+  const c = curPos(); if (!c) return null;
+  const items = state.active.items;
+  {
+    const idx = c.i, it = items[idx], j = c.j;
     const s = it.sets[j], no = it.sets.slice(0, j + 1).filter((x) => !x.warm).length;
     const what = s.warm ? 'Aufwärmsatz' : `Satz ${no}`;
     const load = s.w ? `${String(s.w).replace('.', ',')} kg × ${s.r ?? '–'}` : `${s.r ?? '–'} Wdh.`;

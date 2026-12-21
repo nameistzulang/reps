@@ -1005,3 +1005,17 @@ body.kp-open .rir { display: none; }
 @media (prefers-reduced-motion: reduce) { .push-b { animation: none; } }
 .tip.reps { background: var(--tip-up); color: var(--tip-up-fg); }
 .tip-apply { align-self: flex-start; font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px; min-height: 36px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; }
+/* Aktueller Satz: groß und markiert, die anderen kompakter */
+.srow:not(.cur) .val { height: 42px; border-radius: 12px; }
+.srow:not(.cur) .val b { font-size: 20px; line-height: 42px; }
+.srow:not(.cur) .ok { width: 40px; height: 40px; }
+.srow.cur { padding: 10px 6px 8px; margin: 10px 0 6px; background: var(--graphite); box-shadow: inset 0 0 0 1.5px var(--acc-ink), 0 0 26px var(--acc-glow); animation: curIn .35s var(--ease) both; }
+.srow.cur::before { content: 'Jetzt'; position: absolute; top: -9px; left: 14px; font-size: 11px; font-weight: 800; line-height: 1; padding: 4px 8px; border-radius: 999px; background: var(--acc); color: var(--on-acc); letter-spacing: .02em; }
+.srow.cur .val { background: var(--iron); height: 54px; }
+.srow.cur .val b { font-size: 26px; line-height: 54px; }
+.srow.cur .no { background: var(--acc); color: var(--on-acc); }
+.srow.cur .ok { box-shadow: inset 0 0 0 2px var(--acc-ink); }
+.srow.cur .ok svg { stroke: var(--acc-ink); }
+.exb.has-cur { box-shadow: inset 0 0 0 1px var(--edge); }
+@keyframes curIn { from { transform: scale(.97); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .srow.cur { animation: none; } }
